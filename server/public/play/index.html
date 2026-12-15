@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Ренто для своих</title>
+		<link rel="manifest" href="manifest.json"><title>Ренто для своих</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -194,6 +194,36 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-	</body>
+	<style>
+#rotHint,#iosHint{position:fixed;z-index:10000;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;text-align:center}
+#rotHint{inset:0;background:#2a1606;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:22px;font-weight:700}
+#rotHint .ph{font-size:70px;animation:rot 1.6s ease-in-out infinite;display:inline-block}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait) and (max-width:900px){#rotHint{display:flex}}
+#iosHint{left:50%;bottom:16px;transform:translateX(-50%);background:rgba(20,12,6,.92);border:2px solid #F2A12E;border-radius:16px;padding:12px 18px;font-size:15px;max-width:92vw;display:none}
+#iosHint b{color:#FFD34A}
+#iosHint .x{position:absolute;top:2px;right:10px;font-size:20px;cursor:pointer}
+html,body{overscroll-behavior:none;touch-action:none;background:#000}
+</style>
+<div id="rotHint"><span class="ph">📱</span><div style="margin-top:16px">Поверни телефон горизонтально</div></div>
+<div id="iosHint"><span class="x" onclick="this.parentNode.remove()">×</span>Чтобы играть на весь экран: нажми <b>«Поделиться»</b> ⬆️ внизу Safari → <b>«На экран Домой»</b> и открывай игру с этой иконки</div>
+<script>
+(function(){
+  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var standalone=window.navigator.standalone===true||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
+  // iPhone: Safari не даёт полный экран кнопкой — подсказываем «На экран Домой»
+  if(ios&&!standalone){var h=document.getElementById('iosHint');h.style.display='block';setTimeout(function(){if(h.parentNode)h.remove()},20000);}
+  // Android / компьютер: полный экран после первого касания + пытаемся закрепить горизонталь
+  function goFull(){
+    var el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(rq&&!document.fullscreenElement&&!document.webkitFullscreenElement){
+      try{var p=rq.call(el,{navigationUI:'hide'});if(p&&p.then)p.then(function(){try{screen.orientation.lock('landscape')}catch(e){}}).catch(function(){})}catch(e){}
+    }
+  }
+  if(!ios){document.addEventListener('pointerup',goFull);document.addEventListener('touchend',goFull);}
+})();
+</script>
+
+</body>
 </html>
 

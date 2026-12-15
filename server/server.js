@@ -582,7 +582,7 @@ m.innerHTML=j.ok?'✅ Готово, <b>'+j.nick+'</b>!<br>Возвращайся
 
 // ---------- веб-версия игры: /play (Godot Web, файлы в public/play) ----------
 const PLAY_DIR = path.join(__dirname, 'public', 'play');
-const PLAY_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png' };
+const PLAY_TYPES = { '.json': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png' };
 function servePlay(req, res, pathname) {
   if (pathname === '/play') { res.writeHead(301, { Location: '/play/' }); res.end(); return true; }
   let rel = pathname.slice('/play/'.length) || 'index.html';
