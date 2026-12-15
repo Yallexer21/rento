@@ -1,1 +1,339 @@
-"use strict";const fs=require("fs");const path=require("path");const crypto=require("crypto");const CASES=JSON.parse(fs.readFileSync(path.join(__dirname,"config","cases.json"),"utf8"));const SB_URL=String(process.env.SUPABASE_URL||"").trim().replace(/\/+$/,"");const SB_KEY=String(process.env.SUPABASE_KEY||"").replace(/\s+/g,"");function sbHeaders(extra={}){const h=Object.assign({apikey:SB_KEY},extra);if(!SB_KEY.startsWith("sb_"))h.Authorization=`Bearer ${SB_KEY}`;return h}const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,"data");const FILE=path.join(DATA_DIR,"accounts.json");const cache=new Map;const sessions=new Map;let fileLoaded=false;function key(nick){return String(nick||"").trim().toLowerCase()}function hashPass(pass,salt){return crypto.scryptSync(String(pass),salt,32).toString("hex")}function loadFile(){if(fileLoaded)return;fileLoaded=true;try{const all=JSON.parse(fs.readFileSync(FILE,"utf8"));for(const a of all){cache.set(key(a.nick),a);for(const s of a.sessions||[])sessions.set(s,key(a.nick))}}catch(e){}}let saveTimer=null;function saveFileSoon(){if(saveTimer)return;saveTimer=setTimeout(()=>{saveTimer=null;try{fs.mkdirSync(DATA_DIR,{recursive:true});fs.writeFileSync(FILE+".tmp",JSON.stringify([...cache.values()]));fs.renameSync(FILE+".tmp",FILE)}catch(e){console.error("accounts save",e.message)}},300)}async function sbGet(k){const r=await fetch(`${SB_URL}/rest/v1/accounts?nick=eq.${encodeURIComponent(k)}&select=data`,{headers:sbHeaders()});if(!r.ok)throw new Error("База недоступна ("+r.status+")");const rows=await r.json();return rows.length?rows[0].data:null}async function sbGetBySession(tok){const r=await fetch(`${SB_URL}/rest/v1/accounts?sessions=cs.${encodeURIComponent(JSON.stringify([tok]))}&select=data`,{headers:sbHeaders()});if(!r.ok)return null;const rows=await r.json();return rows.length?rows[0].data:null}const sbQueue=new Map;function sbPut(acc){const k=key(acc.nick);const prev=sbQueue.get(k)||Promise.resolve();const next=prev.then(()=>fetch(`${SB_URL}/rest/v1/accounts`,{method:"POST",headers:sbHeaders({"Content-Type":"application/json",Prefer:"resolution=merge-duplicates"}),body:JSON.stringify([{nick:k,sessions:acc.sessions||[],google_id:acc.googleId||null,data:acc}])}).then(r=>{if(!r.ok)r.text().then(t=>console.error("supabase save",r.status,t))}).catch(e=>console.error("supabase save",e.message)));sbQueue.set(k,next)}async function getAcc(nick){const k=key(nick);if(cache.has(k))return cache.get(k);if(SB_URL){const a=await sbGet(k);if(a){cache.set(k,a);for(const s of a.sessions||[])sessions.set(s,k)}return a}loadFile();return cache.get(k)||null}function save(acc){cache.set(key(acc.nick),acc);if(SB_URL)sbPut(acc);else saveFileSoon()}function freshAcc(nick,pass){const salt=crypto.randomBytes(12).toString("hex");return{nick:String(nick).trim(),salt:salt,hash:hashPass(pass,salt),coins:200,inv:{},sessions:[],equip:{token:"pawn",skin:"lacquer",dice:"ivory",trail:"none",frame:"none",title:"none",nick:"none",house:"classic"},stats:{games:0,wins:0,opened:0},lastDaily:"",created:Date.now()}}function newSession(acc){const tok=crypto.randomBytes(24).toString("hex");acc.sessions=[tok,...acc.sessions||[]].slice(0,5);sessions.set(tok,key(acc.nick));return tok}async function register(nick,pass){nick=String(nick||"").trim();if(!/^[A-Za-zА-Яа-яЁё0-9_]{3,16}$/.test(nick))throw new Error("Ник: 3–16 букв, цифр или _");pass=String(pass||"").trim();if(pass.length<4)throw new Error("Пароль — минимум 4 символа");if(!SB_URL)loadFile();if(await getAcc(nick))throw new Error("Такой ник уже занят");const acc=freshAcc(nick,pass);const tok=newSession(acc);save(acc);return{acc:acc,tok:tok}}async function login(nick,pass){const acc=await getAcc(nick);if(!acc)throw new Error(`Аккаунт «${String(nick||"").trim()}» не найден. Если ты регистрировался раньше — сервер мог сбросить аккаунты при обновлении, зарегистрируйся заново`);const raw=String(pass||"");if(hashPass(raw.trim(),acc.salt)!==acc.hash&&hashPass(raw,acc.salt)!==acc.hash)throw new Error("Неверный пароль (проверь большие/маленькие буквы и раскладку)");const tok=newSession(acc);save(acc);return{acc:acc,tok:tok}}async function bySession(tok){tok=String(tok||"");if(!tok)return null;if(!SB_URL)loadFile();const k=sessions.get(tok);if(k)return getAcc(k);if(SB_URL){const a=await sbGetBySession(tok);if(a){cache.set(key(a.nick),a);sessions.set(tok,key(a.nick))}return a}return null}function logout(acc,tok){acc.sessions=(acc.sessions||[]).filter(s=>s!==tok);sessions.delete(tok);save(acc)}function owns(acc,item){if(CASES.free.includes(item))return true;return!!(acc&&acc.inv&&acc.inv[item]>0)}function canUse(acc,slot,value){return owns(acc,`${slot}:${value}`)}function equip(acc,slot,value){if(!["token","skin","dice","trail","frame","title","nick","house"].includes(slot))throw new Error("Нет такого слота");if(!canUse(acc,slot,value))throw new Error("Этого предмета нет в инвентаре");acc.equip[slot]=value;save(acc)}function daily(acc){const today=(new Date).toISOString().slice(0,10);if(acc.lastDaily===today)return 0;acc.lastDaily=today;acc.coins+=CASES.rewards.daily;save(acc);return CASES.rewards.daily}function rollItem(caseId,rng=Math.random){const cs=CASES.cases[caseId];const byR={};for(const it of cs.items){const r=CASES.items[it].rarity;(byR[r]=byR[r]||[]).push(it)}const avail=Object.keys(CASES.rarities).filter(r=>byR[r]);const total=avail.reduce((s,r)=>s+CASES.rarities[r].chance,0);let x=rng()*total,rar=avail[avail.length-1];for(const r of avail){x-=CASES.rarities[r].chance;if(x<0){rar=r;break}}const pool=byR[rar];return pool[Math.floor(rng()*pool.length)]}function openCase(acc,caseId){const cs=CASES.cases[caseId];if(!cs)throw new Error("Нет такого кейса");if(acc.coins<cs.price)throw new Error(`Не хватает монет: нужно ${cs.price}`);acc.coins-=cs.price;const item=rollItem(caseId);let refund=0;if(owns(acc,item))refund=Math.round(cs.price*CASES.rewards.dupRefund);else acc.inv[item]=1;acc.coins+=refund;acc.stats.opened=(acc.stats.opened||0)+1;save(acc);return{item:item,refund:refund}}function reward(acc,place,botsOnly,won){const tbl=CASES.rewards.place;let c=tbl[Math.min(place-1,tbl.length-1)];if(botsOnly)c=Math.round(c*CASES.rewards.botsOnlyFactor);acc.coins+=c;acc.stats.games=(acc.stats.games||0)+1;if(won)acc.stats.wins=(acc.stats.wins||0)+1;save(acc);return c}function pub(acc){return{nick:acc.nick,coins:acc.coins,inv:Object.keys(acc.inv||{}),equip:acc.equip,stats:acc.stats,ach:Object.keys(acc.ach||{})}}function caseOdds(caseId){const cs=CASES.cases[caseId];const byR={};for(const it of cs.items){const r=CASES.items[it].rarity;byR[r]=(byR[r]||0)+1}const avail=Object.keys(CASES.rarities).filter(r=>byR[r]);const total=avail.reduce((s,r)=>s+CASES.rarities[r].chance,0);const out={};for(const it of cs.items){const r=CASES.items[it].rarity;out[it]=CASES.rarities[r].chance/total/byR[r]*100}return out}async function verifyGoogleToken(accessToken){if(!SB_URL)throw new Error("Вход через Google не настроен на сервере");const r=await fetch(`${SB_URL}/auth/v1/user`,{headers:{apikey:SB_KEY,Authorization:`Bearer ${accessToken}`}});if(!r.ok)throw new Error("Google-вход не подтвердился ("+r.status+")");return r.json()}async function byGoogleId(gid){for(const a of cache.values())if(a.googleId===gid)return a;if(SB_URL){const r=await fetch(`${SB_URL}/rest/v1/accounts?google_id=eq.${encodeURIComponent(gid)}&select=data`,{headers:sbHeaders()});if(r.ok){const rows=await r.json();if(rows.length){const a=rows[0].data;cache.set(key(a.nick),a);return a}}return null}loadFile();for(const a of cache.values())if(a.googleId===gid)return a;return null}async function googleLogin(user){let acc=await byGoogleId(user.id);if(!acc){const meta=user.user_metadata||{};let base=String(meta.full_name||meta.name||(user.email||"Игрок").split("@")[0]).replace(/[^A-Za-zА-Яа-яЁё0-9_]/g,"").slice(0,12);if(base.length<3)base="Игрок";let nick=base;for(let i=0;i<50&&await getAcc(nick);i++)nick=base+Math.floor(100+Math.random()*900);acc=freshAcc(nick,crypto.randomBytes(16).toString("hex"));acc.googleId=user.id}const tok=newSession(acc);save(acc);return{acc:acc,tok:tok}}const ACH=[{id:"win1",name:"Первая победа",desc:"Выиграй партию",coins:20,test:a=>(a.stats.wins||0)>=1},{id:"win5",name:"Чемпион",desc:"Выиграй 5 партий",coins:50,test:a=>(a.stats.wins||0)>=5},{id:"win20",name:"Легенда стола",desc:"Выиграй 20 партий",coins:150,test:a=>(a.stats.wins||0)>=20},{id:"games10",name:"Завсегдатай",desc:"Сыграй 10 партий",coins:30,test:a=>(a.stats.games||0)>=10},{id:"games50",name:"Настольщик",desc:"Сыграй 50 партий",coins:100,test:a=>(a.stats.games||0)>=50},{id:"cases10",name:"Кейсовод",desc:"Открой 10 кейсов",coins:40,test:a=>(a.stats.opened||0)>=10},{id:"items20",name:"Коллекционер",desc:"Собери 20 предметов",coins:60,test:a=>Object.keys(a.inv||{}).length>=20},{id:"magnate",name:"Магнат",desc:"Закончи партию с 10+ полями",coins:30,test:(a,c)=>c&&c.fields>=10},{id:"hotel",name:"Отельер",desc:"Закончи партию с отелем",coins:30,test:(a,c)=>c&&c.hotels>=1},{id:"rich",name:"Богач",desc:"Закончи партию с 5000+ денег",coins:40,test:(a,c)=>c&&c.money>=5e3},{id:"walker",name:"Гуляка",desc:"Собери 20 монеток в прогулке",coins:20,test:a=>(a.stats.walkTotal||0)>=20}];function checkAch(acc,ctx){acc.ach=acc.ach||{};acc.stats=acc.stats||{};const got=[];for(const x of ACH){if(acc.ach[x.id])continue;let ok=false;try{ok=!!x.test(acc,ctx)}catch(e){ok=false}if(ok){acc.ach[x.id]=Date.now();acc.coins+=x.coins;got.push({id:x.id,name:x.name,coins:x.coins})}}if(got.length)save(acc);return got}function achList(acc){const a=acc&&acc.ach||{};return ACH.map(x=>({id:x.id,name:x.name,desc:x.desc,coins:x.coins,done:!!a[x.id]}))}async function leaderboard(){let all=[];if(SB_URL){try{const r=await fetch(`${SB_URL}/rest/v1/accounts?select=data&limit=1000`,{headers:sbHeaders()});if(r.ok)all=(await r.json()).map(x=>x.data).filter(Boolean)}catch(e){all=[]}}if(!all.length)all=[...cache.values()];return all.map(a=>({nick:a.nick,wins:a.stats&&a.stats.wins||0,games:a.stats&&a.stats.games||0,ach:Object.keys(a.ach||{}).length})).filter(x=>x.games>0).sort((x,y)=>y.wins-x.wins||y.games-x.games).slice(0,30)}function addHistory(acc,h){acc.history=acc.history||[];acc.history.unshift(Object.assign({at:Date.now()},h));acc.history=acc.history.slice(0,20);save(acc)}const QUESTS=[{id:"play2",name:"Сыграй 2 партии",goal:2,key:"games"},{id:"win1",name:"Выиграй партию",goal:1,key:"wins"},{id:"buy5",name:"Купи 5 полей",goal:5,key:"bought"},{id:"rent1000",name:"Собери 1000 аренды",goal:1e3,key:"rentGot"},{id:"build5",name:"Построй 5 домов",goal:5,key:"built"},{id:"case1",name:"Открой кейс",goal:1,key:"cases"},{id:"walk5",name:"Собери 5 монеток в прогулке",goal:5,key:"walk"}];const QUEST_COINS=25,QUEST_BONUS=50;function todayQuests(){const d=(new Date).toISOString().slice(0,10);let h=0;for(const ch of d)h=h*31+ch.charCodeAt(0)>>>0;const pool=QUESTS.slice(),out=[];while(out.length<3){out.push(pool.splice(h%pool.length,1)[0]);h=h*1103515245+12345>>>0}return{date:d,list:out}}function questState(acc){const tq=todayQuests();if(!acc.daily||acc.daily.date!==tq.date)acc.daily={date:tq.date,prog:{},done:{},bonus:false};return tq}function questProgress(acc,add){const tq=questState(acc);const got=[];for(const q of tq.list){if(acc.daily.done[q.id]||!add[q.key])continue;acc.daily.prog[q.id]=Math.min(q.goal,(acc.daily.prog[q.id]||0)+add[q.key]);if(acc.daily.prog[q.id]>=q.goal){acc.daily.done[q.id]=true;acc.coins+=QUEST_COINS;got.push({name:"Задание: "+q.name,coins:QUEST_COINS})}}if(!acc.daily.bonus&&tq.list.every(q=>acc.daily.done[q.id])){acc.daily.bonus=true;acc.coins+=QUEST_BONUS;got.push({name:"Все задания дня!",coins:QUEST_BONUS})}save(acc);return got}function questsView(acc){const tq=todayQuests();const st=acc&&acc.daily&&acc.daily.date===tq.date?acc.daily:{prog:{},done:{},bonus:false};return{list:tq.list.map(q=>({id:q.id,name:q.name,goal:q.goal,prog:st.prog[q.id]||0,done:!!st.done[q.id],coins:QUEST_COINS})),bonus:QUEST_BONUS,bonusDone:!!st.bonus}}module.exports={addHistory:addHistory,questProgress:questProgress,questsView:questsView,ACH:ACH,checkAch:checkAch,achList:achList,leaderboard:leaderboard,CASES:CASES,register:register,login:login,bySession:bySession,logout:logout,owns:owns,canUse:canUse,equip:equip,daily:daily,openCase:openCase,reward:reward,pub:pub,caseOdds:caseOdds,rollItem:rollItem,save:save,usingCloud:()=>!!SB_URL,verifyGoogleToken:verifyGoogleToken,googleLogin:googleLogin,SB_URL:SB_URL};
+'use strict';
+// Аккаунты игроков: ник + пароль (хранится только хэш scrypt), монеты, инвентарь, надетые предметы.
+// Хранилище: облачная база Supabase (если заданы SUPABASE_URL и SUPABASE_KEY) или файл data/accounts.json.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const CASES = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'cases.json'), 'utf8'));
+// пробелы и переносы строк, случайно вставленные вместе с ключом, убираем
+const SB_URL = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SB_KEY = String(process.env.SUPABASE_KEY || '').replace(/\s+/g, '');
+// новые ключи Supabase (sb_secret_…) передаются только в заголовке apikey, старые (JWT) — ещё и как Bearer
+function sbHeaders(extra = {}) {
+  const h = Object.assign({ apikey: SB_KEY }, extra);
+  if (!SB_KEY.startsWith('sb_')) h.Authorization = `Bearer ${SB_KEY}`;
+  return h;
+}
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const FILE = path.join(DATA_DIR, 'accounts.json');
+
+const cache = new Map();      // ник (в нижнем регистре) -> аккаунт
+const sessions = new Map();   // токен сессии -> ник
+let fileLoaded = false;
+
+function key(nick) { return String(nick || '').trim().toLowerCase(); }
+function hashPass(pass, salt) { return crypto.scryptSync(String(pass), salt, 32).toString('hex'); }
+
+// ---------- хранилище ----------
+function loadFile() {
+  if (fileLoaded) return;
+  fileLoaded = true;
+  try {
+    const all = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    for (const a of all) { cache.set(key(a.nick), a); for (const s of a.sessions || []) sessions.set(s, key(a.nick)); }
+  } catch (e) { /* файла ещё нет */ }
+}
+let saveTimer = null;
+function saveFileSoon() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(FILE + '.tmp', JSON.stringify([...cache.values()]));
+      fs.renameSync(FILE + '.tmp', FILE);
+    } catch (e) { console.error('accounts save', e.message); }
+  }, 300);
+}
+async function sbGet(k) {
+  const r = await fetch(`${SB_URL}/rest/v1/accounts?nick=eq.${encodeURIComponent(k)}&select=data`, { headers: sbHeaders() });
+  if (!r.ok) throw new Error('База недоступна (' + r.status + ')');
+  const rows = await r.json();
+  return rows.length ? rows[0].data : null;
+}
+async function sbGetBySession(tok) {
+  const r = await fetch(`${SB_URL}/rest/v1/accounts?sessions=cs.${encodeURIComponent(JSON.stringify([tok]))}&select=data`, { headers: sbHeaders() });
+  if (!r.ok) return null;
+  const rows = await r.json();
+  return rows.length ? rows[0].data : null;
+}
+const sbQueue = new Map();
+function sbPut(acc) {
+  // последовательная запись по нику (без гонок)
+  const k = key(acc.nick);
+  const prev = sbQueue.get(k) || Promise.resolve();
+  const next = prev.then(() => fetch(`${SB_URL}/rest/v1/accounts`, {
+    method: 'POST',
+    headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
+    body: JSON.stringify([{ nick: k, sessions: acc.sessions || [], google_id: acc.googleId || null, data: acc }]),
+  }).then(r => { if (!r.ok) r.text().then(t => console.error('supabase save', r.status, t)); }).catch(e => console.error('supabase save', e.message)));
+  sbQueue.set(k, next);
+}
+async function getAcc(nick) {
+  const k = key(nick);
+  if (cache.has(k)) return cache.get(k);
+  if (SB_URL) { const a = await sbGet(k); if (a) { cache.set(k, a); for (const s of a.sessions || []) sessions.set(s, k); } return a; }
+  loadFile();
+  return cache.get(k) || null;
+}
+function save(acc) {
+  cache.set(key(acc.nick), acc);
+  if (SB_URL) sbPut(acc); else saveFileSoon();
+}
+
+// ---------- аккаунт ----------
+function freshAcc(nick, pass) {
+  const salt = crypto.randomBytes(12).toString('hex');
+  return { nick: String(nick).trim(), salt, hash: hashPass(pass, salt), coins: 200, inv: {}, sessions: [],
+    equip: { token: 'pawn', skin: 'lacquer', dice: 'ivory', trail: 'none', frame: 'none', title: 'none', nick: 'none', house: 'classic' },
+    stats: { games: 0, wins: 0, opened: 0 }, lastDaily: '' , created: Date.now() };
+}
+function newSession(acc) {
+  const tok = crypto.randomBytes(24).toString('hex');
+  acc.sessions = [tok, ...(acc.sessions || [])].slice(0, 5);
+  sessions.set(tok, key(acc.nick));
+  return tok;
+}
+async function register(nick, pass) {
+  nick = String(nick || '').trim();
+  if (!/^[A-Za-zА-Яа-яЁё0-9_]{3,16}$/.test(nick)) throw new Error('Ник: 3–16 букв, цифр или _');
+  pass = String(pass || '').trim();   // телефонная клавиатура любит добавлять пробел в конце
+  if (pass.length < 4) throw new Error('Пароль — минимум 4 символа');
+  if (!SB_URL) loadFile();
+  if (await getAcc(nick)) throw new Error('Такой ник уже занят');
+  const acc = freshAcc(nick, pass);
+  const tok = newSession(acc);
+  save(acc);
+  return { acc, tok };
+}
+async function login(nick, pass) {
+  const acc = await getAcc(nick);
+  if (!acc) throw new Error(`Аккаунт «${String(nick || '').trim()}» не найден. Если ты регистрировался раньше — сервер мог сбросить аккаунты при обновлении, зарегистрируйся заново`);
+  const raw = String(pass || '');
+  if (hashPass(raw.trim(), acc.salt) !== acc.hash && hashPass(raw, acc.salt) !== acc.hash) throw new Error('Неверный пароль (проверь большие/маленькие буквы и раскладку)');
+  const tok = newSession(acc);
+  save(acc);
+  return { acc, tok };
+}
+async function bySession(tok) {
+  tok = String(tok || '');
+  if (!tok) return null;
+  if (!SB_URL) loadFile();
+  const k = sessions.get(tok);
+  if (k) return getAcc(k);
+  if (SB_URL) { const a = await sbGetBySession(tok); if (a) { cache.set(key(a.nick), a); sessions.set(tok, key(a.nick)); } return a; }
+  return null;
+}
+function logout(acc, tok) {
+  acc.sessions = (acc.sessions || []).filter(s => s !== tok);
+  sessions.delete(tok);
+  save(acc);
+}
+
+// ---------- предметы ----------
+function owns(acc, item) {
+  if (CASES.free.includes(item)) return true;
+  return !!(acc && acc.inv && acc.inv[item] > 0);
+}
+function canUse(acc, slot, value) {
+  return owns(acc, `${slot}:${value}`);
+}
+function equip(acc, slot, value) {
+  if (!['token', 'skin', 'dice', 'trail', 'frame', 'title', 'nick', 'house'].includes(slot)) throw new Error('Нет такого слота');
+  if (!canUse(acc, slot, value)) throw new Error('Этого предмета нет в инвентаре');
+  acc.equip[slot] = value;
+  save(acc);
+}
+// Дневной бонус
+function daily(acc) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (acc.lastDaily === today) return 0;
+  acc.lastDaily = today;
+  acc.coins += CASES.rewards.daily;
+  save(acc);
+  return CASES.rewards.daily;
+}
+// Открыть кейс: шанс редкости как в CS2, затем случайный предмет этой редкости из кейса
+function rollItem(caseId, rng = Math.random) {
+  const cs = CASES.cases[caseId];
+  const byR = {};
+  for (const it of cs.items) { const r = CASES.items[it].rarity; (byR[r] = byR[r] || []).push(it); }
+  const avail = Object.keys(CASES.rarities).filter(r => byR[r]);
+  const total = avail.reduce((s, r) => s + CASES.rarities[r].chance, 0);
+  let x = rng() * total, rar = avail[avail.length - 1];
+  for (const r of avail) { x -= CASES.rarities[r].chance; if (x < 0) { rar = r; break; } }
+  const pool = byR[rar];
+  return pool[Math.floor(rng() * pool.length)];
+}
+function openCase(acc, caseId) {
+  const cs = CASES.cases[caseId];
+  if (!cs) throw new Error('Нет такого кейса');
+  if (acc.coins < cs.price) throw new Error(`Не хватает монет: нужно ${cs.price}`);
+  acc.coins -= cs.price;
+  const item = rollItem(caseId);
+  let refund = 0;
+  if (owns(acc, item)) refund = Math.round(cs.price * CASES.rewards.dupRefund);
+  else acc.inv[item] = 1;
+  acc.coins += refund;
+  acc.stats.opened = (acc.stats.opened || 0) + 1;
+  save(acc);
+  return { item, refund };
+}
+// Награда за партию: место 1..n
+function reward(acc, place, botsOnly, won) {
+  const tbl = CASES.rewards.place;
+  let c = tbl[Math.min(place - 1, tbl.length - 1)];
+  if (botsOnly) c = Math.round(c * CASES.rewards.botsOnlyFactor);
+  acc.coins += c;
+  acc.stats.games = (acc.stats.games || 0) + 1;
+  if (won) acc.stats.wins = (acc.stats.wins || 0) + 1;
+  save(acc);
+  return c;
+}
+function pub(acc) {
+  return { nick: acc.nick, coins: acc.coins, inv: Object.keys(acc.inv || {}), equip: acc.equip, stats: acc.stats, ach: Object.keys(acc.ach || {}) };
+}
+// Шансы кейса (для экрана «шансы»)
+function caseOdds(caseId) {
+  const cs = CASES.cases[caseId];
+  const byR = {};
+  for (const it of cs.items) { const r = CASES.items[it].rarity; byR[r] = (byR[r] || 0) + 1; }
+  const avail = Object.keys(CASES.rarities).filter(r => byR[r]);
+  const total = avail.reduce((s, r) => s + CASES.rarities[r].chance, 0);
+  const out = {};
+  for (const it of cs.items) { const r = CASES.items[it].rarity; out[it] = CASES.rarities[r].chance / total / byR[r] * 100; }
+  return out;
+}
+
+// ---------- вход через Google (Supabase Auth) ----------
+// Проверяем токен у Supabase и находим/создаём аккаунт, привязанный к Google
+async function verifyGoogleToken(accessToken) {
+  if (!SB_URL) throw new Error('Вход через Google не настроен на сервере');
+  const r = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${accessToken}` } });
+  if (!r.ok) throw new Error('Google-вход не подтвердился (' + r.status + ')');
+  return r.json();
+}
+async function byGoogleId(gid) {
+  for (const a of cache.values()) if (a.googleId === gid) return a;
+  if (SB_URL) {
+    const r = await fetch(`${SB_URL}/rest/v1/accounts?google_id=eq.${encodeURIComponent(gid)}&select=data`, { headers: sbHeaders() });
+    if (r.ok) { const rows = await r.json(); if (rows.length) { const a = rows[0].data; cache.set(key(a.nick), a); return a; } }
+    return null;
+  }
+  loadFile();
+  for (const a of cache.values()) if (a.googleId === gid) return a;
+  return null;
+}
+async function googleLogin(user) {
+  let acc = await byGoogleId(user.id);
+  if (!acc) {
+    // ник — из имени в Google (только буквы/цифры), при совпадении добавляем номер
+    const meta = user.user_metadata || {};
+    let base = String(meta.full_name || meta.name || (user.email || 'Игрок').split('@')[0]).replace(/[^A-Za-zА-Яа-яЁё0-9_]/g, '').slice(0, 12);
+    if (base.length < 3) base = 'Игрок';
+    let nick = base;
+    for (let i = 0; i < 50 && await getAcc(nick); i++) nick = base + Math.floor(100 + Math.random() * 900);
+    acc = freshAcc(nick, crypto.randomBytes(16).toString('hex'));
+    acc.googleId = user.id;
+  }
+  const tok = newSession(acc);
+  save(acc);
+  return { acc, tok };
+}
+
+// ---------- достижения (как в Ренто): за каждое — монеты ----------
+const ACH = [
+  { id: 'win1', name: 'Первая победа', desc: 'Выиграй партию', coins: 20, test: a => (a.stats.wins || 0) >= 1 },
+  { id: 'win5', name: 'Чемпион', desc: 'Выиграй 5 партий', coins: 50, test: a => (a.stats.wins || 0) >= 5 },
+  { id: 'win20', name: 'Легенда стола', desc: 'Выиграй 20 партий', coins: 150, test: a => (a.stats.wins || 0) >= 20 },
+  { id: 'games10', name: 'Завсегдатай', desc: 'Сыграй 10 партий', coins: 30, test: a => (a.stats.games || 0) >= 10 },
+  { id: 'games50', name: 'Настольщик', desc: 'Сыграй 50 партий', coins: 100, test: a => (a.stats.games || 0) >= 50 },
+  { id: 'cases10', name: 'Кейсовод', desc: 'Открой 10 кейсов', coins: 40, test: a => (a.stats.opened || 0) >= 10 },
+  { id: 'items20', name: 'Коллекционер', desc: 'Собери 20 предметов', coins: 60, test: a => Object.keys(a.inv || {}).length >= 20 },
+  { id: 'magnate', name: 'Магнат', desc: 'Закончи партию с 10+ полями', coins: 30, test: (a, c) => c && c.fields >= 10 },
+  { id: 'hotel', name: 'Отельер', desc: 'Закончи партию с отелем', coins: 30, test: (a, c) => c && c.hotels >= 1 },
+  { id: 'rich', name: 'Богач', desc: 'Закончи партию с 5000+ денег', coins: 40, test: (a, c) => c && c.money >= 5000 },
+  { id: 'walker', name: 'Гуляка', desc: 'Собери 20 монеток в прогулке', coins: 20, test: a => (a.stats.walkTotal || 0) >= 20 },
+];
+// Проверить достижения: новые — отмечаем, даём монеты, возвращаем список
+function checkAch(acc, ctx) {
+  acc.ach = acc.ach || {};
+  acc.stats = acc.stats || {};
+  const got = [];
+  for (const x of ACH) {
+    if (acc.ach[x.id]) continue;
+    let ok = false;
+    try { ok = !!x.test(acc, ctx); } catch (e) { ok = false; }
+    if (ok) { acc.ach[x.id] = Date.now(); acc.coins += x.coins; got.push({ id: x.id, name: x.name, coins: x.coins }); }
+  }
+  if (got.length) save(acc);
+  return got;
+}
+function achList(acc) {
+  const a = (acc && acc.ach) || {};
+  return ACH.map(x => ({ id: x.id, name: x.name, desc: x.desc, coins: x.coins, done: !!a[x.id] }));
+}
+// Таблица лидеров: все аккаунты по победам (для своей компании это и есть «рейтинг друзей»)
+async function leaderboard() {
+  let all = [];
+  if (SB_URL) {
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/accounts?select=data&limit=1000`, { headers: sbHeaders() });
+      if (r.ok) all = (await r.json()).map(x => x.data).filter(Boolean);
+    } catch (e) { all = []; }
+  }
+  if (!all.length) all = [...cache.values()];
+  return all.map(a => ({ nick: a.nick, wins: (a.stats && a.stats.wins) || 0, games: (a.stats && a.stats.games) || 0, ach: Object.keys(a.ach || {}).length }))
+    .filter(x => x.games > 0).sort((x, y) => y.wins - x.wins || y.games - x.games).slice(0, 30);
+}
+// ---------- история партий ----------
+function addHistory(acc, h) {
+  acc.history = acc.history || [];
+  acc.history.unshift(Object.assign({ at: Date.now() }, h));
+  acc.history = acc.history.slice(0, 20);
+  save(acc);
+}
+// ---------- ежедневные задания: 3 в день, одинаковые у всех ----------
+const QUESTS = [
+  { id: 'play2', name: 'Сыграй 2 партии', goal: 2, key: 'games' },
+  { id: 'win1', name: 'Выиграй партию', goal: 1, key: 'wins' },
+  { id: 'buy5', name: 'Купи 5 полей', goal: 5, key: 'bought' },
+  { id: 'rent1000', name: 'Собери 1000 аренды', goal: 1000, key: 'rentGot' },
+  { id: 'build5', name: 'Построй 5 домов', goal: 5, key: 'built' },
+  { id: 'case1', name: 'Открой кейс', goal: 1, key: 'cases' },
+  { id: 'walk5', name: 'Собери 5 монеток в прогулке', goal: 5, key: 'walk' },
+];
+const QUEST_COINS = 25, QUEST_BONUS = 50;
+function todayQuests() {
+  const d = new Date().toISOString().slice(0, 10);
+  let h = 0; for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const pool = QUESTS.slice(), out = [];
+  while (out.length < 3) { out.push(pool.splice(h % pool.length, 1)[0]); h = (h * 1103515245 + 12345) >>> 0; }
+  return { date: d, list: out };
+}
+function questState(acc) {
+  const tq = todayQuests();
+  if (!acc.daily || acc.daily.date !== tq.date) acc.daily = { date: tq.date, prog: {}, done: {}, bonus: false };
+  return tq;
+}
+// Засчитать прогресс: add = { games: 1, bought: 3, ... }. Возвращает выполненные задания (с монетами)
+function questProgress(acc, add) {
+  const tq = questState(acc);
+  const got = [];
+  for (const q of tq.list) {
+    if (acc.daily.done[q.id] || !add[q.key]) continue;
+    acc.daily.prog[q.id] = Math.min(q.goal, (acc.daily.prog[q.id] || 0) + add[q.key]);
+    if (acc.daily.prog[q.id] >= q.goal) { acc.daily.done[q.id] = true; acc.coins += QUEST_COINS; got.push({ name: 'Задание: ' + q.name, coins: QUEST_COINS }); }
+  }
+  if (!acc.daily.bonus && tq.list.every(q => acc.daily.done[q.id])) { acc.daily.bonus = true; acc.coins += QUEST_BONUS; got.push({ name: 'Все задания дня!', coins: QUEST_BONUS }); }
+  save(acc);
+  return got;
+}
+function questsView(acc) {
+  const tq = todayQuests();
+  const st = acc && acc.daily && acc.daily.date === tq.date ? acc.daily : { prog: {}, done: {}, bonus: false };
+  return { list: tq.list.map(q => ({ id: q.id, name: q.name, goal: q.goal, prog: st.prog[q.id] || 0, done: !!st.done[q.id], coins: QUEST_COINS })), bonus: QUEST_BONUS, bonusDone: !!st.bonus };
+}
+module.exports = { addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
+  usingCloud: () => !!SB_URL, verifyGoogleToken, googleLogin, SB_URL };
