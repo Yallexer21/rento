@@ -1,1 +1,469 @@
-{"name":"Казахстан","desc":"Классическое поле на 40 клеток: города Казахстана, Колесо фортуны и Русская рулетка.","board":{"currency":"₸","groups":{"brown":{"name":"Юг","color":"#8B5A2B"},"lightblue":{"name":"Запад","color":"#7EC8E3"},"pink":{"name":"Север","color":"#D6589F"},"orange":{"name":"Восток","color":"#F28C28"},"red":{"name":"Центр","color":"#E03C31"},"yellow":{"name":"Курорты","color":"#F2C230"},"green":{"name":"Мегаполис","color":"#2E9E5B"},"darkblue":{"name":"Столица","color":"#2B4FA3"},"solo":{"name":"Особая территория","color":"#B8860B"}},"cells":[{"type":"start","name":"СТАРТ"},{"type":"property","name":"Туркестан","group":"brown","price":60,"house":50,"rent":[2,10,30,90,160,250]},{"type":"chest","name":"Благотв. фонд"},{"type":"property","name":"Тараз","group":"brown","price":60,"house":50,"rent":[4,20,60,180,320,450]},{"type":"tax","name":"Налог","amount":200},{"type":"station","name":"Вокзал Шымкент","price":200},{"type":"property","name":"Актобе","group":"lightblue","price":100,"house":50,"rent":[6,30,90,270,400,550]},{"type":"chance","name":"Шанс"},{"type":"property","name":"Атырау","group":"lightblue","price":100,"house":50,"rent":[6,30,90,270,400,550]},{"type":"property","name":"Уральск","group":"lightblue","price":120,"house":50,"rent":[8,40,100,300,450,600]},{"type":"jail","name":"Тюрьма"},{"type":"property","name":"Петропавловск","group":"pink","price":140,"house":100,"rent":[10,50,150,450,625,750]},{"type":"utility","name":"Электростанция","price":150},{"type":"property","name":"Костанай","group":"pink","price":140,"house":100,"rent":[10,50,150,450,625,750]},{"type":"property","name":"Кокшетау","group":"pink","price":160,"house":100,"rent":[12,60,180,500,700,900]},{"type":"station","name":"Вокзал Караганда","price":200},{"type":"property","name":"Семей","group":"orange","price":180,"house":100,"rent":[14,70,200,550,750,950]},{"type":"chest","name":"Благотв. фонд"},{"type":"property","name":"Павлодар","group":"orange","price":180,"house":100,"rent":[14,70,200,550,750,950]},{"type":"property","name":"Усть-Каменогорск","group":"orange","price":200,"house":100,"rent":[16,80,220,600,800,1000]},{"type":"wheel","name":"Колесо фортуны"},{"type":"property","name":"Кызылорда","group":"red","price":220,"house":150,"rent":[18,90,250,700,875,1050]},{"type":"chance","name":"Шанс"},{"type":"property","name":"Талдыкорган","group":"red","price":220,"house":150,"rent":[18,90,250,700,875,1050]},{"type":"property","name":"Караганда","group":"red","price":240,"house":150,"rent":[20,100,300,750,925,1100]},{"type":"station","name":"Вокзал Алматы","price":200},{"type":"property","name":"Актау","group":"yellow","price":260,"house":150,"rent":[22,110,330,800,975,1150]},{"type":"property","name":"Боровое","group":"yellow","price":260,"house":150,"rent":[22,110,330,800,975,1150]},{"type":"utility","name":"Водоканал","price":150},{"type":"property","name":"Алаколь","group":"yellow","price":280,"house":150,"rent":[24,120,360,850,1025,1200]},{"type":"gotojail","name":"В тюрьму!"},{"type":"property","name":"Шымкент","group":"green","price":300,"house":200,"rent":[26,130,390,900,1100,1275]},{"type":"property","name":"Медеу","group":"green","price":300,"house":200,"rent":[26,130,390,900,1100,1275]},{"type":"roulette","name":"Русская рулетка"},{"type":"property","name":"Алматы","group":"green","price":320,"house":200,"rent":[28,150,450,1000,1200,1400]},{"type":"station","name":"Вокзал Астана","price":200},{"type":"casino","name":"Казино"},{"type":"property","name":"Хан Шатыр","group":"darkblue","price":350,"house":200,"rent":[35,175,500,1100,1300,1500]},{"type":"property","name":"Байконур","group":"solo","price":300,"house":200,"rent":[40,150,450,1000,1300,1600],"solo":true,"auctionOnly":true},{"type":"property","name":"Байтерек","group":"darkblue","price":400,"house":200,"rent":[50,200,600,1400,1700,2000]}]}}
+{
+  "name": "Казахстан",
+  "desc": "Классическое поле на 40 клеток: города Казахстана, Колесо фортуны и Русская рулетка.",
+  "board": {
+    "currency": "₸",
+    "groups": {
+      "brown": {
+        "name": "Юг",
+        "color": "#8B5A2B"
+      },
+      "lightblue": {
+        "name": "Запад",
+        "color": "#7EC8E3"
+      },
+      "pink": {
+        "name": "Север",
+        "color": "#D6589F"
+      },
+      "orange": {
+        "name": "Восток",
+        "color": "#F28C28"
+      },
+      "red": {
+        "name": "Центр",
+        "color": "#E03C31"
+      },
+      "yellow": {
+        "name": "Курорты",
+        "color": "#F2C230"
+      },
+      "green": {
+        "name": "Мегаполис",
+        "color": "#2E9E5B"
+      },
+      "darkblue": {
+        "name": "Столица",
+        "color": "#2B4FA3"
+      },
+      "solo": {
+        "name": "Особая территория",
+        "color": "#B8860B"
+      }
+    },
+    "cells": [
+      {
+        "type": "start",
+        "name": "СТАРТ"
+      },
+      {
+        "type": "property",
+        "name": "Туркестан",
+        "group": "brown",
+        "price": 60,
+        "house": 30,
+        "rent": [
+          2,
+          10,
+          30,
+          90,
+          160,
+          250
+        ]
+      },
+      {
+        "type": "chest",
+        "name": "Благотв. фонд"
+      },
+      {
+        "type": "property",
+        "name": "Тараз",
+        "group": "brown",
+        "price": 60,
+        "house": 30,
+        "rent": [
+          4,
+          20,
+          60,
+          180,
+          320,
+          450
+        ]
+      },
+      {
+        "type": "tax",
+        "name": "Налог",
+        "amount": 200
+      },
+      {
+        "type": "station",
+        "name": "Вокзал Шымкент",
+        "price": 200
+      },
+      {
+        "type": "property",
+        "name": "Актобе",
+        "group": "lightblue",
+        "price": 100,
+        "house": 50,
+        "rent": [
+          6,
+          30,
+          90,
+          270,
+          400,
+          550
+        ]
+      },
+      {
+        "type": "chance",
+        "name": "Шанс"
+      },
+      {
+        "type": "property",
+        "name": "Атырау",
+        "group": "lightblue",
+        "price": 100,
+        "house": 50,
+        "rent": [
+          6,
+          30,
+          90,
+          270,
+          400,
+          550
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Уральск",
+        "group": "lightblue",
+        "price": 120,
+        "house": 50,
+        "rent": [
+          8,
+          40,
+          100,
+          300,
+          450,
+          600
+        ]
+      },
+      {
+        "type": "jail",
+        "name": "Тюрьма"
+      },
+      {
+        "type": "property",
+        "name": "Петропавловск",
+        "group": "pink",
+        "price": 140,
+        "house": 80,
+        "rent": [
+          10,
+          50,
+          150,
+          450,
+          625,
+          750
+        ]
+      },
+      {
+        "type": "utility",
+        "name": "Электростанция",
+        "price": 150
+      },
+      {
+        "type": "property",
+        "name": "Костанай",
+        "group": "pink",
+        "price": 140,
+        "house": 80,
+        "rent": [
+          10,
+          50,
+          150,
+          450,
+          625,
+          750
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Кокшетау",
+        "group": "pink",
+        "price": 160,
+        "house": 80,
+        "rent": [
+          12,
+          60,
+          180,
+          500,
+          700,
+          900
+        ]
+      },
+      {
+        "type": "station",
+        "name": "Вокзал Караганда",
+        "price": 200
+      },
+      {
+        "type": "property",
+        "name": "Семей",
+        "group": "orange",
+        "price": 180,
+        "house": 100,
+        "rent": [
+          14,
+          70,
+          200,
+          550,
+          750,
+          950
+        ]
+      },
+      {
+        "type": "chest",
+        "name": "Благотв. фонд"
+      },
+      {
+        "type": "property",
+        "name": "Павлодар",
+        "group": "orange",
+        "price": 180,
+        "house": 100,
+        "rent": [
+          14,
+          70,
+          200,
+          550,
+          750,
+          950
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Усть-Каменогорск",
+        "group": "orange",
+        "price": 200,
+        "house": 100,
+        "rent": [
+          16,
+          80,
+          220,
+          600,
+          800,
+          1000
+        ]
+      },
+      {
+        "type": "wheel",
+        "name": "Колесо фортуны"
+      },
+      {
+        "type": "property",
+        "name": "Кызылорда",
+        "group": "red",
+        "price": 220,
+        "house": 120,
+        "rent": [
+          18,
+          90,
+          250,
+          700,
+          875,
+          1050
+        ]
+      },
+      {
+        "type": "chance",
+        "name": "Шанс"
+      },
+      {
+        "type": "property",
+        "name": "Талдыкорган",
+        "group": "red",
+        "price": 220,
+        "house": 120,
+        "rent": [
+          18,
+          90,
+          250,
+          700,
+          875,
+          1050
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Караганда",
+        "group": "red",
+        "price": 240,
+        "house": 120,
+        "rent": [
+          20,
+          100,
+          300,
+          750,
+          925,
+          1100
+        ]
+      },
+      {
+        "type": "station",
+        "name": "Вокзал Алматы",
+        "price": 200
+      },
+      {
+        "type": "property",
+        "name": "Актау",
+        "group": "yellow",
+        "price": 260,
+        "house": 140,
+        "rent": [
+          22,
+          110,
+          330,
+          800,
+          975,
+          1150
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Боровое",
+        "group": "yellow",
+        "price": 260,
+        "house": 140,
+        "rent": [
+          22,
+          110,
+          330,
+          800,
+          975,
+          1150
+        ]
+      },
+      {
+        "type": "utility",
+        "name": "Водоканал",
+        "price": 150
+      },
+      {
+        "type": "property",
+        "name": "Алаколь",
+        "group": "yellow",
+        "price": 280,
+        "house": 140,
+        "rent": [
+          24,
+          120,
+          360,
+          850,
+          1025,
+          1200
+        ]
+      },
+      {
+        "type": "gotojail",
+        "name": "В тюрьму!"
+      },
+      {
+        "type": "property",
+        "name": "Шымкент",
+        "group": "green",
+        "price": 300,
+        "house": 160,
+        "rent": [
+          26,
+          130,
+          390,
+          900,
+          1100,
+          1275
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Медеу",
+        "group": "green",
+        "price": 300,
+        "house": 160,
+        "rent": [
+          26,
+          130,
+          390,
+          900,
+          1100,
+          1275
+        ]
+      },
+      {
+        "type": "roulette",
+        "name": "Русская рулетка"
+      },
+      {
+        "type": "property",
+        "name": "Алматы",
+        "group": "green",
+        "price": 320,
+        "house": 160,
+        "rent": [
+          28,
+          150,
+          450,
+          1000,
+          1200,
+          1400
+        ]
+      },
+      {
+        "type": "station",
+        "name": "Вокзал Астана",
+        "price": 200
+      },
+      {
+        "type": "casino",
+        "name": "Казино"
+      },
+      {
+        "type": "property",
+        "name": "Хан Шатыр",
+        "group": "darkblue",
+        "price": 350,
+        "house": 200,
+        "rent": [
+          35,
+          175,
+          500,
+          1100,
+          1300,
+          1500
+        ]
+      },
+      {
+        "type": "property",
+        "name": "Байконур",
+        "group": "solo",
+        "price": 300,
+        "house": 150,
+        "rent": [
+          40,
+          150,
+          450,
+          1000,
+          1300,
+          1600
+        ],
+        "solo": true,
+        "auctionOnly": true
+      },
+      {
+        "type": "property",
+        "name": "Байтерек",
+        "group": "darkblue",
+        "price": 400,
+        "house": 200,
+        "rent": [
+          50,
+          200,
+          600,
+          1400,
+          1700,
+          2000
+        ]
+      }
+    ]
+  }
+}

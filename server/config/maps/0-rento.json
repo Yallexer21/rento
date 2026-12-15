@@ -1,1 +1,648 @@
-{"name":"Ренто (мир)","desc":"Копия обычной карты Ренто: 40 клеток со странами, два Колеса фортуны, 4 станции, Ватикан — только аукцион.","board":{"currency":"$","groups":{"africa":{"name":"Африка","color":"#3F51D8"},"balkans":{"name":"Балканы","color":"#7A4A2A"},"east":{"name":"Восточная Европа","color":"#35C3E8"},"baltic":{"name":"Прибалтика","color":"#2E9E3E"},"nordic":{"name":"Скандинавия","color":"#F2E019"},"west":{"name":"Западная Европа","color":"#E83FD0"},"america":{"name":"Северная Америка","color":"#F07A1E"},"asia":{"name":"Азия","color":"#E0262A"},"solo":{"name":"Особая территория","color":"#B8860B"}},"cells":[{"type":"start","name":"СТАРТ"},{"type":"chest","name":"Благотв. фонд"},{"type":"property","name":"Ливия","group":"africa","price":50,"house":50,"rent":[2,10,30,90,160,250],"flag":"libya"},{"type":"property","name":"Судан","group":"africa","price":60,"house":50,"rent":[4,20,60,180,320,450],"flag":"sudan"},{"type":"wheel","name":"Колесо фортуны"},{"type":"station","name":"Станция Япония","price":200},{"type":"chance","name":"Шанс"},{"type":"property","name":"Турция","group":"balkans","price":100,"house":50,"rent":[6,30,90,270,400,550],"flag":"turkey"},{"type":"property","name":"Греция","group":"balkans","price":100,"house":50,"rent":[6,30,90,270,400,550],"flag":"greece"},{"type":"property","name":"Болгария","group":"balkans","price":120,"house":50,"rent":[8,40,100,300,450,600],"flag":"bulgaria"},{"type":"jail","name":"Тюрьма"},{"type":"property","name":"Польша","group":"east","price":150,"house":100,"rent":[10,50,150,450,625,750],"flag":"poland"},{"type":"property","name":"Россия","group":"east","price":150,"house":100,"rent":[10,50,150,450,625,750],"flag":"russia"},{"type":"property","name":"Украина","group":"east","price":180,"house":100,"rent":[14,70,200,550,750,950],"flag":"ukraine"},{"type":"property","name":"Ватикан","group":"solo","price":200,"house":100,"rent":[16,80,220,600,800,1000],"flag":"vatican","solo":true,"auctionOnly":true},{"type":"station","name":"Станция Испания","price":200},{"type":"chest","name":"Благотв. фонд"},{"type":"property","name":"Литва","group":"baltic","price":200,"house":100,"rent":[16,80,220,600,800,1000],"flag":"lithuania"},{"type":"property","name":"Латвия","group":"baltic","price":200,"house":100,"rent":[16,80,220,600,800,1000],"flag":"latvia"},{"type":"property","name":"Эстония","group":"baltic","price":220,"house":150,"rent":[18,90,250,700,875,1050],"flag":"estonia"},{"type":"parking","name":"Парковка"},{"type":"property","name":"Норвегия","group":"nordic","price":220,"house":150,"rent":[18,90,250,700,875,1050],"flag":"norway"},{"type":"property","name":"Швеция","group":"nordic","price":220,"house":150,"rent":[18,90,250,700,875,1050],"flag":"sweden"},{"type":"property","name":"Финляндия","group":"nordic","price":240,"house":150,"rent":[20,100,300,750,925,1100],"flag":"finland"},{"type":"chance","name":"Шанс"},{"type":"station","name":"Станция США","price":200},{"type":"wheel","name":"Колесо фортуны"},{"type":"property","name":"Германия","group":"west","price":280,"house":150,"rent":[24,120,360,850,1025,1200],"flag":"germany"},{"type":"property","name":"Франция","group":"west","price":280,"house":150,"rent":[24,120,360,850,1025,1200],"flag":"france"},{"type":"property","name":"Великобритания","group":"west","price":300,"house":200,"rent":[26,130,390,900,1100,1275],"flag":"uk"},{"type":"gotojail","name":"В тюрьму!"},{"type":"property","name":"Канада","group":"america","price":300,"house":200,"rent":[26,130,390,900,1100,1275],"flag":"canada"},{"type":"property","name":"Мексика","group":"america","price":300,"house":200,"rent":[26,130,390,900,1100,1275],"flag":"mexico"},{"type":"property","name":"США","group":"america","price":320,"house":200,"rent":[28,150,450,1000,1200,1400],"flag":"usa"},{"type":"chest","name":"Благотв. фонд"},{"type":"station","name":"Станция UK","price":200},{"type":"chance","name":"Шанс"},{"type":"property","name":"Катар","group":"asia","price":360,"house":200,"rent":[35,175,500,1100,1300,1500],"flag":"qatar"},{"type":"property","name":"Китай","group":"asia","price":400,"house":200,"rent":[50,200,600,1400,1700,2000],"flag":"china"},{"type":"tax","name":"Налог на роскошь","amount":100}]},"cards":{"chance":[{"text":"Выиграл в лотерею!","action":{"type":"money","amount":150}},{"text":"Штраф за превышение скорости","action":{"type":"money","amount":-15}},{"text":"Отправляйся на СТАРТ","action":{"type":"moveTo","cell":0}},{"text":"Перелёт в Китай","action":{"type":"moveTo","cellName":"Китай"}},{"text":"Езжай в Польшу","action":{"type":"moveTo","cellName":"Польша"}},{"text":"Вернись на 3 клетки назад","action":{"type":"move","steps":-3}},{"text":"Иди в тюрьму. Не проходи СТАРТ.","action":{"type":"jail"}},{"text":"Карточка «Выйти из тюрьмы бесплатно»","action":{"type":"jailCard"}},{"text":"Ремонт домов: 25 за дом, 100 за отель","action":{"type":"repairs","house":25,"hotel":100}},{"text":"Тебя выбрали старостой группы — заплати каждому 50","action":{"type":"toEach","amount":50}},{"text":"Едь до ближайшего вокзала","action":{"type":"nearest","kind":"station"}},{"text":"Банк ошибся в твою пользу","action":{"type":"money","amount":200}}],"chest":[{"text":"Стипендия пришла!","action":{"type":"money","amount":100}},{"text":"Оплата за общагу","action":{"type":"money","amount":-100}},{"text":"День рождения! Каждый дарит тебе 10","action":{"type":"fromEach","amount":10}},{"text":"Закрыл долги по учёбе — премия","action":{"type":"money","amount":50}},{"text":"Визит к врачу","action":{"type":"money","amount":-50}},{"text":"Отправляйся на СТАРТ","action":{"type":"moveTo","cell":0}},{"text":"Карточка «Выйти из тюрьмы бесплатно»","action":{"type":"jailCard"}},{"text":"Иди в тюрьму","action":{"type":"jail"}},{"text":"Продал старый телефон","action":{"type":"money","amount":45}},{"text":"Капремонт: 40 за дом, 115 за отель","action":{"type":"repairs","house":40,"hotel":115}}]}}
+{
+  "name": "Ренто (мир)",
+  "desc": "Копия обычной карты Ренто: 40 клеток со странами, два Колеса фортуны, 4 станции, Ватикан — только аукцион.",
+  "board": {
+    "currency": "$",
+    "groups": {
+      "africa": {
+        "name": "Африка",
+        "color": "#3F51D8"
+      },
+      "balkans": {
+        "name": "Балканы",
+        "color": "#7A4A2A"
+      },
+      "east": {
+        "name": "Восточная Европа",
+        "color": "#35C3E8"
+      },
+      "baltic": {
+        "name": "Прибалтика",
+        "color": "#2E9E3E"
+      },
+      "nordic": {
+        "name": "Скандинавия",
+        "color": "#F2E019"
+      },
+      "west": {
+        "name": "Западная Европа",
+        "color": "#E83FD0"
+      },
+      "america": {
+        "name": "Северная Америка",
+        "color": "#F07A1E"
+      },
+      "asia": {
+        "name": "Азия",
+        "color": "#E0262A"
+      },
+      "solo": {
+        "name": "Особая территория",
+        "color": "#B8860B"
+      }
+    },
+    "cells": [
+      {
+        "type": "start",
+        "name": "СТАРТ"
+      },
+      {
+        "type": "chest",
+        "name": "Благотв. фонд"
+      },
+      {
+        "type": "property",
+        "name": "Ливия",
+        "group": "africa",
+        "price": 50,
+        "house": 30,
+        "rent": [
+          2,
+          10,
+          30,
+          90,
+          160,
+          250
+        ],
+        "flag": "libya"
+      },
+      {
+        "type": "property",
+        "name": "Судан",
+        "group": "africa",
+        "price": 60,
+        "house": 30,
+        "rent": [
+          4,
+          20,
+          60,
+          180,
+          320,
+          450
+        ],
+        "flag": "sudan"
+      },
+      {
+        "type": "wheel",
+        "name": "Колесо фортуны"
+      },
+      {
+        "type": "station",
+        "name": "Станция Япония",
+        "price": 200
+      },
+      {
+        "type": "chance",
+        "name": "Шанс"
+      },
+      {
+        "type": "property",
+        "name": "Турция",
+        "group": "balkans",
+        "price": 100,
+        "house": 50,
+        "rent": [
+          6,
+          30,
+          90,
+          270,
+          400,
+          550
+        ],
+        "flag": "turkey"
+      },
+      {
+        "type": "property",
+        "name": "Греция",
+        "group": "balkans",
+        "price": 100,
+        "house": 50,
+        "rent": [
+          6,
+          30,
+          90,
+          270,
+          400,
+          550
+        ],
+        "flag": "greece"
+      },
+      {
+        "type": "property",
+        "name": "Болгария",
+        "group": "balkans",
+        "price": 120,
+        "house": 50,
+        "rent": [
+          8,
+          40,
+          100,
+          300,
+          450,
+          600
+        ],
+        "flag": "bulgaria"
+      },
+      {
+        "type": "jail",
+        "name": "Тюрьма"
+      },
+      {
+        "type": "property",
+        "name": "Польша",
+        "group": "east",
+        "price": 150,
+        "house": 90,
+        "rent": [
+          10,
+          50,
+          150,
+          450,
+          625,
+          750
+        ],
+        "flag": "poland"
+      },
+      {
+        "type": "property",
+        "name": "Россия",
+        "group": "east",
+        "price": 150,
+        "house": 90,
+        "rent": [
+          10,
+          50,
+          150,
+          450,
+          625,
+          750
+        ],
+        "flag": "russia"
+      },
+      {
+        "type": "property",
+        "name": "Украина",
+        "group": "east",
+        "price": 180,
+        "house": 90,
+        "rent": [
+          14,
+          70,
+          200,
+          550,
+          750,
+          950
+        ],
+        "flag": "ukraine"
+      },
+      {
+        "type": "property",
+        "name": "Ватикан",
+        "group": "solo",
+        "price": 200,
+        "house": 100,
+        "rent": [
+          16,
+          80,
+          220,
+          600,
+          800,
+          1000
+        ],
+        "flag": "vatican",
+        "solo": true,
+        "auctionOnly": true
+      },
+      {
+        "type": "station",
+        "name": "Станция Испания",
+        "price": 200
+      },
+      {
+        "type": "chest",
+        "name": "Благотв. фонд"
+      },
+      {
+        "type": "property",
+        "name": "Литва",
+        "group": "baltic",
+        "price": 200,
+        "house": 100,
+        "rent": [
+          16,
+          80,
+          220,
+          600,
+          800,
+          1000
+        ],
+        "flag": "lithuania"
+      },
+      {
+        "type": "property",
+        "name": "Латвия",
+        "group": "baltic",
+        "price": 200,
+        "house": 100,
+        "rent": [
+          16,
+          80,
+          220,
+          600,
+          800,
+          1000
+        ],
+        "flag": "latvia"
+      },
+      {
+        "type": "property",
+        "name": "Эстония",
+        "group": "baltic",
+        "price": 220,
+        "house": 100,
+        "rent": [
+          18,
+          90,
+          250,
+          700,
+          875,
+          1050
+        ],
+        "flag": "estonia"
+      },
+      {
+        "type": "parking",
+        "name": "Парковка"
+      },
+      {
+        "type": "property",
+        "name": "Норвегия",
+        "group": "nordic",
+        "price": 220,
+        "house": 120,
+        "rent": [
+          18,
+          90,
+          250,
+          700,
+          875,
+          1050
+        ],
+        "flag": "norway"
+      },
+      {
+        "type": "property",
+        "name": "Швеция",
+        "group": "nordic",
+        "price": 220,
+        "house": 120,
+        "rent": [
+          18,
+          90,
+          250,
+          700,
+          875,
+          1050
+        ],
+        "flag": "sweden"
+      },
+      {
+        "type": "property",
+        "name": "Финляндия",
+        "group": "nordic",
+        "price": 240,
+        "house": 120,
+        "rent": [
+          20,
+          100,
+          300,
+          750,
+          925,
+          1100
+        ],
+        "flag": "finland"
+      },
+      {
+        "type": "chance",
+        "name": "Шанс"
+      },
+      {
+        "type": "station",
+        "name": "Станция США",
+        "price": 200
+      },
+      {
+        "type": "wheel",
+        "name": "Колесо фортуны"
+      },
+      {
+        "type": "property",
+        "name": "Германия",
+        "group": "west",
+        "price": 280,
+        "house": 150,
+        "rent": [
+          24,
+          120,
+          360,
+          850,
+          1025,
+          1200
+        ],
+        "flag": "germany"
+      },
+      {
+        "type": "property",
+        "name": "Франция",
+        "group": "west",
+        "price": 280,
+        "house": 150,
+        "rent": [
+          24,
+          120,
+          360,
+          850,
+          1025,
+          1200
+        ],
+        "flag": "france"
+      },
+      {
+        "type": "property",
+        "name": "Великобритания",
+        "group": "west",
+        "price": 300,
+        "house": 150,
+        "rent": [
+          26,
+          130,
+          390,
+          900,
+          1100,
+          1275
+        ],
+        "flag": "uk"
+      },
+      {
+        "type": "gotojail",
+        "name": "В тюрьму!"
+      },
+      {
+        "type": "property",
+        "name": "Канада",
+        "group": "america",
+        "price": 300,
+        "house": 160,
+        "rent": [
+          26,
+          130,
+          390,
+          900,
+          1100,
+          1275
+        ],
+        "flag": "canada"
+      },
+      {
+        "type": "property",
+        "name": "Мексика",
+        "group": "america",
+        "price": 300,
+        "house": 160,
+        "rent": [
+          26,
+          130,
+          390,
+          900,
+          1100,
+          1275
+        ],
+        "flag": "mexico"
+      },
+      {
+        "type": "property",
+        "name": "США",
+        "group": "america",
+        "price": 320,
+        "house": 160,
+        "rent": [
+          28,
+          150,
+          450,
+          1000,
+          1200,
+          1400
+        ],
+        "flag": "usa"
+      },
+      {
+        "type": "chest",
+        "name": "Благотв. фонд"
+      },
+      {
+        "type": "station",
+        "name": "Станция UK",
+        "price": 200
+      },
+      {
+        "type": "chance",
+        "name": "Шанс"
+      },
+      {
+        "type": "property",
+        "name": "Катар",
+        "group": "asia",
+        "price": 360,
+        "house": 200,
+        "rent": [
+          35,
+          175,
+          500,
+          1100,
+          1300,
+          1500
+        ],
+        "flag": "qatar"
+      },
+      {
+        "type": "property",
+        "name": "Китай",
+        "group": "asia",
+        "price": 400,
+        "house": 200,
+        "rent": [
+          50,
+          200,
+          600,
+          1400,
+          1700,
+          2000
+        ],
+        "flag": "china"
+      },
+      {
+        "type": "tax",
+        "name": "Налог на роскошь",
+        "amount": 100
+      }
+    ]
+  },
+  "cards": {
+    "chance": [
+      {
+        "text": "Выиграл в лотерею!",
+        "action": {
+          "type": "money",
+          "amount": 150
+        }
+      },
+      {
+        "text": "Штраф за превышение скорости",
+        "action": {
+          "type": "money",
+          "amount": -15
+        }
+      },
+      {
+        "text": "Отправляйся на СТАРТ",
+        "action": {
+          "type": "moveTo",
+          "cell": 0
+        }
+      },
+      {
+        "text": "Перелёт в Китай",
+        "action": {
+          "type": "moveTo",
+          "cellName": "Китай"
+        }
+      },
+      {
+        "text": "Езжай в Польшу",
+        "action": {
+          "type": "moveTo",
+          "cellName": "Польша"
+        }
+      },
+      {
+        "text": "Вернись на 3 клетки назад",
+        "action": {
+          "type": "move",
+          "steps": -3
+        }
+      },
+      {
+        "text": "Иди в тюрьму. Не проходи СТАРТ.",
+        "action": {
+          "type": "jail"
+        }
+      },
+      {
+        "text": "Карточка «Выйти из тюрьмы бесплатно»",
+        "action": {
+          "type": "jailCard"
+        }
+      },
+      {
+        "text": "Ремонт домов: 25 за дом, 100 за отель",
+        "action": {
+          "type": "repairs",
+          "house": 25,
+          "hotel": 100
+        }
+      },
+      {
+        "text": "Тебя выбрали старостой группы — заплати каждому 50",
+        "action": {
+          "type": "toEach",
+          "amount": 50
+        }
+      },
+      {
+        "text": "Едь до ближайшего вокзала",
+        "action": {
+          "type": "nearest",
+          "kind": "station"
+        }
+      },
+      {
+        "text": "Банк ошибся в твою пользу",
+        "action": {
+          "type": "money",
+          "amount": 200
+        }
+      }
+    ],
+    "chest": [
+      {
+        "text": "Стипендия пришла!",
+        "action": {
+          "type": "money",
+          "amount": 100
+        }
+      },
+      {
+        "text": "Оплата за общагу",
+        "action": {
+          "type": "money",
+          "amount": -100
+        }
+      },
+      {
+        "text": "День рождения! Каждый дарит тебе 10",
+        "action": {
+          "type": "fromEach",
+          "amount": 10
+        }
+      },
+      {
+        "text": "Закрыл долги по учёбе — премия",
+        "action": {
+          "type": "money",
+          "amount": 50
+        }
+      },
+      {
+        "text": "Визит к врачу",
+        "action": {
+          "type": "money",
+          "amount": -50
+        }
+      },
+      {
+        "text": "Отправляйся на СТАРТ",
+        "action": {
+          "type": "moveTo",
+          "cell": 0
+        }
+      },
+      {
+        "text": "Карточка «Выйти из тюрьмы бесплатно»",
+        "action": {
+          "type": "jailCard"
+        }
+      },
+      {
+        "text": "Иди в тюрьму",
+        "action": {
+          "type": "jail"
+        }
+      },
+      {
+        "text": "Продал старый телефон",
+        "action": {
+          "type": "money",
+          "amount": 45
+        }
+      },
+      {
+        "text": "Капремонт: 40 за дом, 115 за отель",
+        "action": {
+          "type": "repairs",
+          "house": 40,
+          "hotel": 115
+        }
+      }
+    ]
+  }
+}

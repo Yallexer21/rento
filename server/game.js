@@ -327,7 +327,7 @@ class Game {
       const base = c.rent[0];
       return this.rules.doubleRentForFullSet && this.hasFullSet(o.owner, c.group) ? base * 2 : base;
     }
-    const count = this.cells.filter((x, j) => x.type === c.type && this.own[j] && this.own[j].owner === o.owner).length;
+    const count = this.cells.filter((x, j) => x.type === c.type && this.own[j] && this.own[j].owner === o.owner && !this.own[j].mortgaged).length;
     if (c.type === 'station') {
       const t = this.rules.stationRent;
       return t[Math.min(count, t.length) - 1];
@@ -382,6 +382,15 @@ class Game {
         p.money += bonus;
         this.logTransfer({ from: null, to: p.id, amount: bonus, reason: 'прошёл ' + first.name, atStart: true });
         this.say(`${p.name} прошёл ${first.name}: +${this.money(bonus)}`);
+      } else if (k + steps >= L && r > 0) {
+        // круг по верхнему этажу: 2-й этаж — 100, 3-й — 400 (можно задать rules.floorLapBonus)
+        const fl = this.rules.floorLapBonus || [0, 100, 400];
+        bonus = fl[Math.min(r, fl.length - 1)] || 0;
+        if (bonus > 0) {
+          p.money += bonus;
+          this.logTransfer({ from: null, to: p.id, amount: bonus, reason: `круг по ${r + 1}-му этажу`, atStart: true });
+          this.say(`${p.name} прошёл круг по ${r + 1}-му этажу: +${this.money(bonus)}`);
+        }
       }
       // бонус «прошёл СТАРТ» прикреплён к шагу на клетку старта — клиент начислит его в этот момент
       for (let s = 1; s <= steps; s++) this.trail(p, ring[(k + s) % L], 'w', (k + s) === L ? bonus : 0);
@@ -1077,6 +1086,7 @@ class Game {
           }
           case 'lottery': {
             const win = this.rng() < 0.5;
+            this.lastCoin = { id: (this.lastCoin ? this.lastCoin.id : 0) + 1, pid: p.id, win };   // клиент подбросит монетку
             this.stratUse(p, kind, win ? 'выиграл в лотерею 350!' : 'проиграл в лотерею 100');
             if (win) { p.money += 350; this.logTransfer({ from: null, to: p.id, amount: 350, reason: 'карта «Лотерея»' }); }
             else this.pay(p, null, 100, 'карта «Лотерея»', true);
@@ -1633,6 +1643,7 @@ class Game {
       turn: this.phase === 'lobby' ? null : (this.cur() ? this.cur().id : null),
       dice: this.dice,
       speed: this.speed || null,
+      lastCoin: this.lastCoin || null,
       canRollAgain: this.canRollAgain,
       jackpot: this.jackpot,
       winner: this.winner,
