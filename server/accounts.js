@@ -181,15 +181,23 @@ function openCase(acc, caseId) {
   return { item, refund };
 }
 // Награда за партию: место 1..n
-function reward(acc, place, botsOnly, won) {
+function reward(acc, place, botsOnly, won, factor = 1) {
   const tbl = CASES.rewards.place;
   let c = tbl[Math.min(place - 1, tbl.length - 1)];
   if (botsOnly) c = Math.round(c * CASES.rewards.botsOnlyFactor);
+  c = Math.max(0, Math.round(c * factor));
   acc.coins += c;
   acc.stats.games = (acc.stats.games || 0) + 1;
   if (won) acc.stats.wins = (acc.stats.wins || 0) + 1;
   save(acc);
   return c;
+}
+// защита от фарма: сколько раз сегодня награждали за игру с теми же соперниками
+function farmCount(acc, key) {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!acc.farm || acc.farm.day !== day) acc.farm = { day, pairs: {} };
+  acc.farm.pairs[key] = (acc.farm.pairs[key] || 0) + 1;
+  return acc.farm.pairs[key];
 }
 function pub(acc) {
   return { nick: acc.nick, coins: acc.coins, inv: Object.keys(acc.inv || {}), equip: acc.equip, stats: acc.stats, ach: Object.keys(acc.ach || {}) };
@@ -335,5 +343,5 @@ function questsView(acc) {
   const st = acc && acc.daily && acc.daily.date === tq.date ? acc.daily : { prog: {}, done: {}, bonus: false };
   return { list: tq.list.map(q => ({ id: q.id, name: q.name, goal: q.goal, prog: st.prog[q.id] || 0, done: !!st.done[q.id], coins: QUEST_COINS })), bonus: QUEST_BONUS, bonusDone: !!st.bonus };
 }
-module.exports = { addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
+module.exports = { farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
   usingCloud: () => !!SB_URL, verifyGoogleToken, googleLogin, SB_URL };

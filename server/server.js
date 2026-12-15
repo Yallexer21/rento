@@ -235,14 +235,23 @@ function awardRoom(room) {
   for (const ws of room.sockets) {
     if (!ws.acc || !ws.pid || !places[ws.pid]) continue;
     const place = places[ws.pid];
-    const coins = accounts.reward(ws.acc, place, humans <= 1, ws.pid === g.winner);
+    // --- защита от фарма монет (второй телефон, который сразу сдаётся) ---
+    const me0 = g.player(ws.pid);
+    const R = g.round || 0;
+    let k = R >= 12 ? 1 : (R >= 4 ? R / 12 : 0);           // короткая партия — меньше монет, до 4 кругов — ничего
+    if (me0 && me0.gaveUp) k = 0;                           // сдался сам — без награды
+    const foesH = g.players.filter(p => !p.bot && p.id !== ws.pid);
+    if (ws.pid === g.winner && foesH.length && foesH.every(p => p.gaveUp || !p.connected) && R < 25) k *= 0.2;   // все люди сдались/вышли
+    const foeNicks = [...room.sockets].filter(s => s !== ws && s.acc && s.pid).map(s => s.acc.nick).sort();
+    if (foeNicks.length && accounts.farmCount(ws.acc, foeNicks.join('|')) > 3) k = 0;   // с теми же людьми — максимум 3 награды в день
+    const coins = accounts.reward(ws.acc, place, humans <= 1, ws.pid === g.winner && k > 0, k);
     // итоги партии для достижений
     const me = g.player(ws.pid);
     const mine = g.ownedBy(ws.pid);
     const ctx = { fields: mine.length, hotels: mine.filter(i => (g.own[i].houses || 0) >= 5).length, money: me ? me.money : 0 };
-    const ach = accounts.checkAch(ws.acc, ctx);
+    const ach = k > 0 ? accounts.checkAch(ws.acc, ctx) : [];
     const pst = (me && me.st) || {};
-    ach.push(...accounts.questProgress(ws.acc, { games: 1, wins: ws.pid === g.winner ? 1 : 0, bought: pst.bought || 0, rentGot: pst.rentGot || 0, built: pst.built || 0 }));
+    if (k > 0) ach.push(...accounts.questProgress(ws.acc, { games: 1, wins: ws.pid === g.winner ? 1 : 0, bought: pst.bought || 0, rentGot: pst.rentGot || 0, built: pst.built || 0 }));
     const mapInfo = room.maps[room.settings.map] || {};
     accounts.addHistory(ws.acc, { map: mapInfo.name || '', place, of: g.players.length, won: ws.pid === g.winner, coins, rounds: g.round,
       winner: (g.player(g.winner) || {}).name || '', money: me ? me.money : 0, fields: mine.length });

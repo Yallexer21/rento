@@ -107,6 +107,8 @@ function botCard(g, p, phase) {
   if (hand.includes('audit') && g.ownedBy(richest.id).length >= 4) want.push({ type: 'use_card', card: 'audit', target: richest.id });
   if (hand.includes('pickpocket') && (richest.hand || []).length) want.push({ type: 'use_card', card: 'pickpocket', target: richest.id });
   if (phase === 'roll' && !p.jail) for (const k of ['fwd6', 'dice3', 'teleport', 'tostart']) if (hand.includes(k) && g.rng() < 0.3) want.push({ type: 'use_card', card: k });
+  if (hand.includes('housecheap') && g.houseK() === 1 && g.ownedBy(p.id).some(i => g.cells[i].type === 'property' && g.hasFullSet(p.id, g.cells[i].group))) want.push({ type: 'use_card', card: 'housecheap' });
+  if (hand.includes('housedear') && g.houseK() === 1 && foes.some(q => housesOf(q) >= 1) && g.rng() < 0.5) want.push({ type: 'use_card', card: 'housedear' });
   if (!want.length) return null;
   return want[Math.floor(g.rng() * want.length)];
 }

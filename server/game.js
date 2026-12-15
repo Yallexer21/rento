@@ -186,7 +186,8 @@ class Game {
   buyPrice(p, i) { return Math.round(this.cells[i].price * (this.hasRole(p, 'broker') ? 0.85 : 1)); }
   houseRefund(p) { return this.hasRole(p, 'builder') ? 0.75 : this.rules.sellHouseRefund; }
   mortRate(p) { return this.hasRole(p, 'broker') ? 0.6 : this.rules.mortgageRate; }
-  houseCost(p, i) { return Math.round(this.cells[i].house * (this.hasRole(p, 'builder') ? 0.7 : 1)); }
+  houseK() { const h = this.houseMod; return h && this.turnSeq < h.until ? h.k : 1; }
+  houseCost(p, i) { return Math.round(this.cells[i].house * this.houseK() * (this.hasRole(p, 'builder') ? 0.7 : 1)); }
 
   removePlayer(pid) {
     if (this.phase !== 'lobby') this.fail('Игра уже началась');
@@ -548,6 +549,8 @@ class Game {
     freeze:    { name: 'Заморозка', text: 'Выбранный игрок пропускает свой следующий ход', mode: 'any', target: true },
     audit:     { name: 'Ревизия', text: 'Выбранный игрок платит банку 30 за каждое своё поле', mode: 'any', target: true },
     pickpocket:{ name: 'Карманник', text: 'Забираешь случайную стратегическую карту у выбранного игрока', mode: 'any', target: true },
+    housecheap:{ name: 'Стройка дешевле', text: 'Два круга дома у всех стоят на 50% дешевле', mode: 'any' },
+    housedear: { name: 'Стройка дороже', text: 'Два круга дома у всех стоят на 50% дороже', mode: 'any' },
   };
   static HAND_START = 4;
   static HAND_MAX = 5;
@@ -1119,6 +1122,12 @@ class Game {
             if (n > 0) this.pay(tgt, null, 30 * n, 'карта «Ревизия»', true);
             break;
           }
+          case 'housecheap': case 'housedear': {
+            const k = kind === 'housecheap' ? 0.5 : 1.5;
+            this.houseMod = { k, until: this.turnSeq + this.alive().length * 2, by: p.id };
+            this.stratUse(p, kind, kind === 'housecheap' ? 'два круга дома у всех на 50% дешевле' : 'два круга дома у всех на 50% дороже');
+            break;
+          }
           case 'pickpocket': {
             const th = (tgt.hand || []);
             if (!th.length) { this.stratUse(p, kind, `у ${tgt.name} нет карт — карманник ушёл ни с чем`); break; }
@@ -1426,6 +1435,7 @@ class Game {
         // Сначала игра сама продаёт дома и закладывает поля, чтобы покрыть долг.
         // Хватило — игрок остаётся в игре. Не хватило — банкрот.
         if (this.debtTotal(p) > 0 && this.liquidate(p)) break;
+        if (p.money >= 0 && this.debtTotal(p) <= 0) p.gaveUp = true;   // сдался сам, без долгов — монет за партию не будет
         this.bankrupt(p);
         break;
       }
@@ -1644,6 +1654,7 @@ class Game {
       dice: this.dice,
       speed: this.speed || null,
       lastCoin: this.lastCoin || null,
+      houseMod: this.houseK() !== 1 ? { k: this.houseMod.k, turns: this.houseMod.until - this.turnSeq } : null,
       canRollAgain: this.canRollAgain,
       jackpot: this.jackpot,
       winner: this.winner,
