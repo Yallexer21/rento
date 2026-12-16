@@ -1,764 +1,721 @@
 {
-  "name": "Мир (страны)",
-  "desc": "Большое поле на 48 клеток: страны с флагами, 10 регионов, аэропорты, парковка с налогами, Монако — только аукцион.",
-  "board": {
-    "_info": "ПОЛЕ ИГРЫ «Мир». Страны, цены, рента — меняй как хочешь. flag — картинка из client/assets/flags.",
-    "currency": "$",
-    "groups": {
-      "africa": {
-        "name": "Африка",
-        "color": "#8B5A2B"
-      },
-      "samerica": {
-        "name": "Южная Америка",
-        "color": "#5FB8E0"
-      },
-      "casia": {
-        "name": "Центральная Азия",
-        "color": "#D6589F"
-      },
-      "seasia": {
-        "name": "Южная Азия",
-        "color": "#F28C28"
-      },
-      "mideast": {
-        "name": "Ближний Восток",
-        "color": "#E03C31"
-      },
-      "easia": {
-        "name": "Восточная Азия",
-        "color": "#F2C230"
-      },
-      "seurope": {
-        "name": "Южная Европа",
-        "color": "#2E9E5B"
-      },
-      "weurope": {
-        "name": "Западная Европа",
-        "color": "#1F7A8C"
-      },
-      "nordic": {
-        "name": "Скандинавия",
-        "color": "#7B4FB8"
-      },
-      "namerica": {
-        "name": "Северная Америка",
-        "color": "#2B4FA3"
-      },
-      "solo": {
-        "name": "Особая территория",
-        "color": "#B8860B"
-      }
-    },
-    "cells": [
-      {
-        "type": "start",
-        "name": "СТАРТ"
-      },
-      {
-        "type": "property",
-        "name": "Нигерия",
-        "group": "africa",
-        "price": 60,
-        "house": 30,
-        "rent": [
-          2,
-          10,
-          30,
-          90,
-          160,
-          250
-        ],
-        "flag": "nigeria"
-      },
-      {
-        "type": "chest",
-        "name": "Благотв. фонд"
-      },
-      {
-        "type": "property",
-        "name": "Египет",
-        "group": "africa",
-        "price": 60,
-        "house": 30,
-        "rent": [
-          4,
-          20,
-          60,
-          180,
-          320,
-          450
-        ],
-        "flag": "egypt"
-      },
-      {
-        "type": "tax",
-        "name": "Подоходный налог",
-        "amount": 200
-      },
-      {
-        "type": "station",
-        "name": "Аэропорт Каир",
-        "price": 200
-      },
-      {
-        "type": "property",
-        "name": "Аргентина",
-        "group": "samerica",
-        "price": 100,
-        "house": 50,
-        "rent": [
-          6,
-          30,
-          90,
-          270,
-          400,
-          550
-        ],
-        "flag": "argentina"
-      },
-      {
-        "type": "chance",
-        "name": "Шанс"
-      },
-      {
-        "type": "property",
-        "name": "Колумбия",
-        "group": "samerica",
-        "price": 100,
-        "house": 50,
-        "rent": [
-          6,
-          30,
-          90,
-          270,
-          400,
-          550
-        ],
-        "flag": "colombia"
-      },
-      {
-        "type": "property",
-        "name": "Бразилия",
-        "group": "samerica",
-        "price": 120,
-        "house": 50,
-        "rent": [
-          8,
-          40,
-          100,
-          300,
-          450,
-          600
-        ],
-        "flag": "brazil"
-      },
-      {
-        "type": "wheel",
-        "name": "Колесо фортуны"
-      },
-      {
-        "type": "property",
-        "name": "Кыргызстан",
-        "group": "casia",
-        "price": 140,
-        "house": 80,
-        "rent": [
-          10,
-          50,
-          150,
-          450,
-          625,
-          750
-        ],
-        "flag": "kyrgyzstan"
-      },
-      {
-        "type": "jail",
-        "name": "Тюрьма"
-      },
-      {
-        "type": "property",
-        "name": "Узбекистан",
-        "group": "casia",
-        "price": 140,
-        "house": 80,
-        "rent": [
-          10,
-          50,
-          150,
-          450,
-          625,
-          750
-        ],
-        "flag": "uzbekistan"
-      },
-      {
-        "type": "utility",
-        "name": "Электросеть",
-        "price": 150
-      },
-      {
-        "type": "property",
-        "name": "Казахстан",
-        "group": "casia",
-        "price": 160,
-        "house": 80,
-        "rent": [
-          12,
-          60,
-          180,
-          500,
-          700,
-          900
-        ],
-        "flag": "kazakhstan"
-      },
-      {
-        "type": "property",
-        "name": "Индия",
-        "group": "seasia",
-        "price": 180,
-        "house": 100,
-        "rent": [
-          14,
-          70,
-          200,
-          550,
-          750,
-          950
-        ],
-        "flag": "india"
-      },
-      {
-        "type": "station",
-        "name": "Аэропорт Дели",
-        "price": 200
-      },
-      {
-        "type": "property",
-        "name": "Таиланд",
-        "group": "seasia",
-        "price": 180,
-        "house": 100,
-        "rent": [
-          14,
-          70,
-          200,
-          550,
-          750,
-          950
-        ],
-        "flag": "thailand"
-      },
-      {
-        "type": "chest",
-        "name": "Благотв. фонд"
-      },
-      {
-        "type": "property",
-        "name": "Вьетнам",
-        "group": "seasia",
-        "price": 200,
-        "house": 100,
-        "rent": [
-          16,
-          80,
-          220,
-          600,
-          800,
-          1000
-        ],
-        "flag": "vietnam"
-      },
-      {
-        "type": "casino",
-        "name": "Казино"
-      },
-      {
-        "type": "property",
-        "name": "Турция",
-        "group": "mideast",
-        "price": 220,
-        "house": 120,
-        "rent": [
-          18,
-          90,
-          250,
-          700,
-          875,
-          1050
-        ],
-        "flag": "turkey"
-      },
-      {
-        "type": "property",
-        "name": "Катар",
-        "group": "mideast",
-        "price": 220,
-        "house": 120,
-        "rent": [
-          18,
-          90,
-          250,
-          700,
-          875,
-          1050
-        ],
-        "flag": "qatar"
-      },
-      {
-        "type": "parking",
-        "name": "Парковка"
-      },
-      {
-        "type": "property",
-        "name": "ОАЭ",
-        "group": "mideast",
-        "price": 240,
-        "house": 120,
-        "rent": [
-          20,
-          100,
-          300,
-          750,
-          925,
-          1100
-        ],
-        "flag": "uae"
-      },
-      {
-        "type": "chance",
-        "name": "Шанс"
-      },
-      {
-        "type": "property",
-        "name": "Китай",
-        "group": "easia",
-        "price": 260,
-        "house": 140,
-        "rent": [
-          22,
-          110,
-          330,
-          800,
-          975,
-          1150
-        ],
-        "flag": "china"
-      },
-      {
-        "type": "property",
-        "name": "Корея",
-        "group": "easia",
-        "price": 260,
-        "house": 140,
-        "rent": [
-          22,
-          110,
-          330,
-          800,
-          975,
-          1150
-        ],
-        "flag": "korea"
-      },
-      {
-        "type": "station",
-        "name": "Аэропорт Токио",
-        "price": 200
-      },
-      {
-        "type": "property",
-        "name": "Япония",
-        "group": "easia",
-        "price": 280,
-        "house": 140,
-        "rent": [
-          24,
-          120,
-          360,
-          850,
-          1025,
-          1200
-        ],
-        "flag": "japan"
-      },
-      {
-        "type": "property",
-        "name": "Испания",
-        "group": "seurope",
-        "price": 300,
-        "house": 160,
-        "rent": [
-          26,
-          130,
-          390,
-          900,
-          1100,
-          1275
-        ],
-        "flag": "spain"
-      },
-      {
-        "type": "roulette",
-        "name": "Русская рулетка"
-      },
-      {
-        "type": "property",
-        "name": "Италия",
-        "group": "seurope",
-        "price": 300,
-        "house": 160,
-        "rent": [
-          26,
-          130,
-          390,
-          900,
-          1100,
-          1275
-        ],
-        "flag": "italy"
-      },
-      {
-        "type": "utility",
-        "name": "Интернет",
-        "price": 150
-      },
-      {
-        "type": "property",
-        "name": "Франция",
-        "group": "seurope",
-        "price": 320,
-        "house": 160,
-        "rent": [
-          28,
-          150,
-          450,
-          1000,
-          1200,
-          1400
-        ],
-        "flag": "france"
-      },
-      {
-        "type": "gotojail",
-        "name": "В тюрьму!"
-      },
-      {
-        "type": "property",
-        "name": "Нидерланды",
-        "group": "weurope",
-        "price": 340,
-        "house": 180,
-        "rent": [
-          30,
-          160,
-          470,
-          1050,
-          1250,
-          1450
-        ],
-        "flag": "netherlands"
-      },
-      {
-        "type": "property",
-        "name": "Германия",
-        "group": "weurope",
-        "price": 340,
-        "house": 180,
-        "rent": [
-          30,
-          160,
-          470,
-          1050,
-          1250,
-          1450
-        ],
-        "flag": "germany"
-      },
-      {
-        "type": "property",
-        "name": "Великобритания",
-        "group": "weurope",
-        "price": 360,
-        "house": 180,
-        "rent": [
-          32,
-          170,
-          500,
-          1100,
-          1300,
-          1500
-        ],
-        "flag": "uk"
-      },
-      {
-        "type": "station",
-        "name": "Аэропорт Нью-Йорк",
-        "price": 200
-      },
-      {
-        "type": "property",
-        "name": "Норвегия",
-        "group": "nordic",
-        "price": 380,
-        "house": 200,
-        "rent": [
-          34,
-          180,
-          520,
-          1150,
-          1350,
-          1550
-        ],
-        "flag": "norway"
-      },
-      {
-        "type": "property",
-        "name": "Швеция",
-        "group": "nordic",
-        "price": 380,
-        "house": 200,
-        "rent": [
-          34,
-          180,
-          520,
-          1150,
-          1350,
-          1550
-        ],
-        "flag": "sweden"
-      },
-      {
-        "type": "property",
-        "name": "Финляндия",
-        "group": "nordic",
-        "price": 400,
-        "house": 200,
-        "rent": [
-          36,
-          190,
-          550,
-          1200,
-          1400,
-          1600
-        ],
-        "flag": "finland"
-      },
-      {
-        "type": "property",
-        "name": "Монако",
-        "group": "solo",
-        "price": 350,
-        "house": 175,
-        "rent": [
-          45,
-          170,
-          500,
-          1100,
-          1400,
-          1700
-        ],
-        "flag": "monaco",
-        "solo": true,
-        "auctionOnly": true
-      },
-      {
-        "type": "property",
-        "name": "Канада",
-        "group": "namerica",
-        "price": 420,
-        "house": 230,
-        "rent": [
-          40,
-          200,
-          600,
-          1300,
-          1550,
-          1800
-        ],
-        "flag": "canada"
-      },
-      {
-        "type": "tax",
-        "name": "Налог на роскошь",
-        "amount": 150
-      },
-      {
-        "type": "property",
-        "name": "США",
-        "group": "namerica",
-        "price": 460,
-        "house": 230,
-        "rent": [
-          55,
-          220,
-          660,
-          1500,
-          1800,
-          2100
-        ],
-        "flag": "usa"
-      }
-    ]
+ "name": "Мир (страны)",
+ "desc": "Большое поле на 48 клеток: страны с флагами, 10 регионов, аэропорты, парковка с налогами, Монако — только аукцион.",
+ "board": {
+  "_info": "ПОЛЕ ИГРЫ «Мир». Страны, цены, рента — меняй как хочешь. flag — картинка из client/assets/flags.",
+  "currency": "$",
+  "groups": {
+   "africa": {
+    "name": "Африка",
+    "color": "#8B5A2B"
+   },
+   "samerica": {
+    "name": "Южная Америка",
+    "color": "#5FB8E0"
+   },
+   "casia": {
+    "name": "Центральная Азия",
+    "color": "#D6589F"
+   },
+   "seasia": {
+    "name": "Южная Азия",
+    "color": "#F28C28"
+   },
+   "mideast": {
+    "name": "Ближний Восток",
+    "color": "#E03C31"
+   },
+   "easia": {
+    "name": "Восточная Азия",
+    "color": "#F2C230"
+   },
+   "seurope": {
+    "name": "Южная Европа",
+    "color": "#2E9E5B"
+   },
+   "weurope": {
+    "name": "Западная Европа",
+    "color": "#1F7A8C"
+   },
+   "nordic": {
+    "name": "Скандинавия",
+    "color": "#7B4FB8"
+   },
+   "namerica": {
+    "name": "Северная Америка",
+    "color": "#2B4FA3"
+   },
+   "solo": {
+    "name": "Особая территория",
+    "color": "#B8860B"
+   }
   },
-  "cards": {
-    "chance": [
-      {
-        "text": "Выиграл в лотерею!",
-        "action": {
-          "type": "money",
-          "amount": 150
-        }
-      },
-      {
-        "text": "Штраф за превышение скорости",
-        "action": {
-          "type": "money",
-          "amount": -15
-        }
-      },
-      {
-        "text": "Отправляйся на СТАРТ",
-        "action": {
-          "type": "moveTo",
-          "cell": 0
-        }
-      },
-      {
-        "text": "Перелёт в США",
-        "action": {
-          "type": "moveTo",
-          "cellName": "США"
-        }
-      },
-      {
-        "text": "Летишь домой в Казахстан",
-        "action": {
-          "type": "moveTo",
-          "cellName": "Казахстан"
-        }
-      },
-      {
-        "text": "Вернись на 3 клетки назад",
-        "action": {
-          "type": "move",
-          "steps": -3
-        }
-      },
-      {
-        "text": "Иди в тюрьму. Не проходи СТАРТ.",
-        "action": {
-          "type": "jail"
-        }
-      },
-      {
-        "text": "Карточка «Выйти из тюрьмы бесплатно»",
-        "action": {
-          "type": "jailCard"
-        }
-      },
-      {
-        "text": "Ремонт домов: 25 за дом, 100 за отель",
-        "action": {
-          "type": "repairs",
-          "house": 25,
-          "hotel": 100
-        }
-      },
-      {
-        "text": "Тебя выбрали старостой группы — заплати каждому 50",
-        "action": {
-          "type": "toEach",
-          "amount": 50
-        }
-      },
-      {
-        "text": "Едь до ближайшего вокзала",
-        "action": {
-          "type": "nearest",
-          "kind": "station"
-        }
-      },
-      {
-        "text": "Банк ошибся в твою пользу",
-        "action": {
-          "type": "money",
-          "amount": 200
-        }
-      }
+  "cells": [
+   {
+    "type": "start",
+    "name": "СТАРТ"
+   },
+   {
+    "type": "property",
+    "name": "Нигерия",
+    "group": "africa",
+    "price": 60,
+    "house": 30,
+    "rent": [
+     2,
+     10,
+     30,
+     90,
+     160,
+     250
     ],
-    "chest": [
-      {
-        "text": "Стипендия пришла!",
-        "action": {
-          "type": "money",
-          "amount": 100
-        }
-      },
-      {
-        "text": "Оплата за общагу",
-        "action": {
-          "type": "money",
-          "amount": -100
-        }
-      },
-      {
-        "text": "День рождения! Каждый дарит тебе 10",
-        "action": {
-          "type": "fromEach",
-          "amount": 10
-        }
-      },
-      {
-        "text": "Закрыл долги по учёбе — премия",
-        "action": {
-          "type": "money",
-          "amount": 50
-        }
-      },
-      {
-        "text": "Визит к врачу",
-        "action": {
-          "type": "money",
-          "amount": -50
-        }
-      },
-      {
-        "text": "Отправляйся на СТАРТ",
-        "action": {
-          "type": "moveTo",
-          "cell": 0
-        }
-      },
-      {
-        "text": "Карточка «Выйти из тюрьмы бесплатно»",
-        "action": {
-          "type": "jailCard"
-        }
-      },
-      {
-        "text": "Иди в тюрьму",
-        "action": {
-          "type": "jail"
-        }
-      },
-      {
-        "text": "Продал старый телефон",
-        "action": {
-          "type": "money",
-          "amount": 45
-        }
-      },
-      {
-        "text": "Капремонт: 40 за дом, 115 за отель",
-        "action": {
-          "type": "repairs",
-          "house": 40,
-          "hotel": 115
-        }
-      }
-    ]
-  }
+    "flag": "nigeria"
+   },
+   {
+    "type": "chest",
+    "name": "Благотв. фонд"
+   },
+   {
+    "type": "property",
+    "name": "Египет",
+    "group": "africa",
+    "price": 60,
+    "house": 30,
+    "rent": [
+     4,
+     20,
+     60,
+     180,
+     320,
+     450
+    ],
+    "flag": "egypt"
+   },
+   {
+    "type": "tax",
+    "name": "Подоходный налог",
+    "amount": 200
+   },
+   {
+    "type": "station",
+    "name": "Аэропорт Каир",
+    "price": 200
+   },
+   {
+    "type": "property",
+    "name": "Аргентина",
+    "group": "samerica",
+    "price": 100,
+    "house": 50,
+    "rent": [
+     6,
+     30,
+     90,
+     270,
+     400,
+     550
+    ],
+    "flag": "argentina"
+   },
+   {
+    "type": "chance",
+    "name": "Шанс"
+   },
+   {
+    "type": "property",
+    "name": "Колумбия",
+    "group": "samerica",
+    "price": 100,
+    "house": 50,
+    "rent": [
+     6,
+     30,
+     90,
+     270,
+     400,
+     550
+    ],
+    "flag": "colombia"
+   },
+   {
+    "type": "property",
+    "name": "Бразилия",
+    "group": "samerica",
+    "price": 120,
+    "house": 50,
+    "rent": [
+     8,
+     40,
+     100,
+     300,
+     450,
+     600
+    ],
+    "flag": "brazil"
+   },
+   {
+    "type": "wheel",
+    "name": "Колесо фортуны"
+   },
+   {
+    "type": "property",
+    "name": "Кыргызстан",
+    "group": "casia",
+    "price": 140,
+    "house": 80,
+    "rent": [
+     10,
+     50,
+     150,
+     450,
+     625,
+     750
+    ],
+    "flag": "kyrgyzstan"
+   },
+   {
+    "type": "jail",
+    "name": "Тюрьма"
+   },
+   {
+    "type": "property",
+    "name": "Узбекистан",
+    "group": "casia",
+    "price": 140,
+    "house": 80,
+    "rent": [
+     10,
+     50,
+     150,
+     450,
+     625,
+     750
+    ],
+    "flag": "uzbekistan"
+   },
+   {
+    "type": "utility",
+    "name": "Электросеть",
+    "price": 150
+   },
+   {
+    "type": "property",
+    "name": "Казахстан",
+    "group": "casia",
+    "price": 160,
+    "house": 80,
+    "rent": [
+     12,
+     60,
+     180,
+     500,
+     700,
+     900
+    ],
+    "flag": "kazakhstan"
+   },
+   {
+    "type": "property",
+    "name": "Индия",
+    "group": "seasia",
+    "price": 180,
+    "house": 100,
+    "rent": [
+     14,
+     70,
+     200,
+     550,
+     750,
+     950
+    ],
+    "flag": "india"
+   },
+   {
+    "type": "station",
+    "name": "Аэропорт Дели",
+    "price": 200
+   },
+   {
+    "type": "property",
+    "name": "Таиланд",
+    "group": "seasia",
+    "price": 180,
+    "house": 100,
+    "rent": [
+     14,
+     70,
+     200,
+     550,
+     750,
+     950
+    ],
+    "flag": "thailand"
+   },
+   {
+    "type": "chest",
+    "name": "Благотв. фонд"
+   },
+   {
+    "type": "property",
+    "name": "Вьетнам",
+    "group": "seasia",
+    "price": 200,
+    "house": 100,
+    "rent": [
+     16,
+     80,
+     220,
+     600,
+     800,
+     1000
+    ],
+    "flag": "vietnam"
+   },
+   {
+    "type": "casino",
+    "name": "Казино"
+   },
+   {
+    "type": "property",
+    "name": "Турция",
+    "group": "mideast",
+    "price": 220,
+    "house": 120,
+    "rent": [
+     18,
+     90,
+     250,
+     700,
+     875,
+     1050
+    ],
+    "flag": "turkey"
+   },
+   {
+    "type": "property",
+    "name": "Катар",
+    "group": "mideast",
+    "price": 220,
+    "house": 120,
+    "rent": [
+     18,
+     90,
+     250,
+     700,
+     875,
+     1050
+    ],
+    "flag": "qatar"
+   },
+   {
+    "type": "parking",
+    "name": "Парковка"
+   },
+   {
+    "type": "property",
+    "name": "ОАЭ",
+    "group": "mideast",
+    "price": 240,
+    "house": 120,
+    "rent": [
+     20,
+     100,
+     300,
+     750,
+     925,
+     1100
+    ],
+    "flag": "uae"
+   },
+   {
+    "type": "chance",
+    "name": "Шанс"
+   },
+   {
+    "type": "property",
+    "name": "Китай",
+    "group": "easia",
+    "price": 260,
+    "house": 140,
+    "rent": [
+     22,
+     110,
+     330,
+     800,
+     975,
+     1150
+    ],
+    "flag": "china"
+   },
+   {
+    "type": "property",
+    "name": "Корея",
+    "group": "easia",
+    "price": 260,
+    "house": 140,
+    "rent": [
+     22,
+     110,
+     330,
+     800,
+     975,
+     1150
+    ],
+    "flag": "korea"
+   },
+   {
+    "type": "station",
+    "name": "Аэропорт Токио",
+    "price": 200
+   },
+   {
+    "type": "property",
+    "name": "Япония",
+    "group": "easia",
+    "price": 280,
+    "house": 140,
+    "rent": [
+     24,
+     120,
+     360,
+     850,
+     1025,
+     1200
+    ],
+    "flag": "japan"
+   },
+   {
+    "type": "property",
+    "name": "Испания",
+    "group": "seurope",
+    "price": 300,
+    "house": 160,
+    "rent": [
+     26,
+     130,
+     390,
+     900,
+     1100,
+     1275
+    ],
+    "flag": "spain"
+   },
+   {
+    "type": "roulette",
+    "name": "Русская рулетка"
+   },
+   {
+    "type": "property",
+    "name": "Италия",
+    "group": "seurope",
+    "price": 300,
+    "house": 160,
+    "rent": [
+     26,
+     130,
+     390,
+     900,
+     1100,
+     1275
+    ],
+    "flag": "italy"
+   },
+   {
+    "type": "utility",
+    "name": "Интернет",
+    "price": 150
+   },
+   {
+    "type": "property",
+    "name": "Франция",
+    "group": "seurope",
+    "price": 320,
+    "house": 160,
+    "rent": [
+     28,
+     150,
+     450,
+     1000,
+     1200,
+     1400
+    ],
+    "flag": "france"
+   },
+   {
+    "type": "gotojail",
+    "name": "В тюрьму!"
+   },
+   {
+    "type": "property",
+    "name": "Нидерланды",
+    "group": "weurope",
+    "price": 340,
+    "house": 180,
+    "rent": [
+     30,
+     160,
+     470,
+     1050,
+     1250,
+     1450
+    ],
+    "flag": "netherlands"
+   },
+   {
+    "type": "property",
+    "name": "Германия",
+    "group": "weurope",
+    "price": 340,
+    "house": 180,
+    "rent": [
+     30,
+     160,
+     470,
+     1050,
+     1250,
+     1450
+    ],
+    "flag": "germany"
+   },
+   {
+    "type": "property",
+    "name": "Великобритания",
+    "group": "weurope",
+    "price": 360,
+    "house": 180,
+    "rent": [
+     32,
+     170,
+     500,
+     1100,
+     1300,
+     1500
+    ],
+    "flag": "uk"
+   },
+   {
+    "type": "station",
+    "name": "Аэропорт Нью-Йорк",
+    "price": 200
+   },
+   {
+    "type": "property",
+    "name": "Норвегия",
+    "group": "nordic",
+    "price": 380,
+    "house": 200,
+    "rent": [
+     34,
+     180,
+     520,
+     1150,
+     1350,
+     1550
+    ],
+    "flag": "norway"
+   },
+   {
+    "type": "property",
+    "name": "Швеция",
+    "group": "nordic",
+    "price": 380,
+    "house": 200,
+    "rent": [
+     34,
+     180,
+     520,
+     1150,
+     1350,
+     1550
+    ],
+    "flag": "sweden"
+   },
+   {
+    "type": "property",
+    "name": "Финляндия",
+    "group": "nordic",
+    "price": 400,
+    "house": 200,
+    "rent": [
+     36,
+     190,
+     550,
+     1200,
+     1400,
+     1600
+    ],
+    "flag": "finland"
+   },
+   {
+    "type": "property",
+    "name": "Монако",
+    "group": "solo",
+    "price": 350,
+    "house": 175,
+    "rent": [
+     45,
+     170,
+     500,
+     1100,
+     1400,
+     1700
+    ],
+    "flag": "monaco",
+    "solo": true,
+    "auctionOnly": true
+   },
+   {
+    "type": "property",
+    "name": "Канада",
+    "group": "namerica",
+    "price": 420,
+    "house": 230,
+    "rent": [
+     40,
+     200,
+     600,
+     1300,
+     1550,
+     1800
+    ],
+    "flag": "canada"
+   },
+   {
+    "type": "tax",
+    "name": "Налог на роскошь",
+    "amount": 150
+   },
+   {
+    "type": "property",
+    "name": "США",
+    "group": "namerica",
+    "price": 460,
+    "house": 230,
+    "rent": [
+     55,
+     220,
+     660,
+     1500,
+     1800,
+     2100
+    ],
+    "flag": "usa"
+   }
+  ]
+ },
+ "cards": {
+  "chance": [
+   {
+    "text": "Выиграл в лотерею!",
+    "action": {
+     "type": "money",
+     "amount": 150
+    }
+   },
+   {
+    "text": "Отправляйся на СТАРТ",
+    "action": {
+     "type": "moveTo",
+     "cell": 0
+    }
+   },
+   {
+    "text": "Перелёт в США",
+    "action": {
+     "type": "moveTo",
+     "cellName": "США"
+    }
+   },
+   {
+    "text": "Летишь домой в Казахстан",
+    "action": {
+     "type": "moveTo",
+     "cellName": "Казахстан"
+    }
+   },
+   {
+    "text": "Вернись на 3 клетки назад",
+    "action": {
+     "type": "move",
+     "steps": -3
+    }
+   },
+   {
+    "text": "Иди в тюрьму. Не проходи СТАРТ.",
+    "action": {
+     "type": "jail"
+    }
+   },
+   {
+    "text": "Карточка «Выйти из тюрьмы бесплатно»",
+    "action": {
+     "type": "jailCard"
+    }
+   },
+   {
+    "text": "Тебя выбрали старостой группы — заплати каждому 50",
+    "action": {
+     "type": "toEach",
+     "amount": 50
+    }
+   },
+   {
+    "text": "Едь до ближайшего вокзала",
+    "action": {
+     "type": "nearest",
+     "kind": "station"
+    }
+   },
+   {
+    "text": "Банк ошибся в твою пользу",
+    "action": {
+     "type": "money",
+     "amount": 200
+    }
+   }
+  ],
+  "chest": [
+   {
+    "text": "Стипендия пришла!",
+    "action": {
+     "type": "money",
+     "amount": 100
+    }
+   },
+   {
+    "text": "Оплата за общагу",
+    "action": {
+     "type": "money",
+     "amount": -100
+    }
+   },
+   {
+    "text": "Отправляйся на СТАРТ",
+    "action": {
+     "type": "moveTo",
+     "cell": 0
+    }
+   },
+   {
+    "text": "Карточка «Выйти из тюрьмы бесплатно»",
+    "action": {
+     "type": "jailCard"
+    }
+   },
+   {
+    "text": "Иди в тюрьму",
+    "action": {
+     "type": "jail"
+    }
+   },
+   {
+    "text": "Капремонт: 40 за дом, 115 за отель",
+    "action": {
+     "type": "repairs",
+     "house": 40,
+     "hotel": 115
+    }
+   }
+  ]
+ }
 }

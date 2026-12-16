@@ -11,6 +11,30 @@ function botUlt(g, p) {
     case 'lawyer': return p.immune ? null : { type: 'ult' };
     case 'thief': return others.some(q => q.money > 0) ? { type: 'ult' } : null;
     case 'baron': return { type: 'ult' };
+    case 'thunder': {
+      // своё самое дорогое поле — Олимпиада, иначе молния по самому дорогому полю соперника
+      let best = -1, bv = 0, foe = -1, fv = 0;
+      for (const i in g.own) {
+        const o = g.own[i]; if (!o || o.mortgaged || g.marks[i]) continue;
+        const v = g.rentFor(Number(i));
+        if (o.owner === p.id) { if (v > bv) { bv = v; best = Number(i); } }
+        else if (!g.sameTeam(p, g.player(o.owner)) && v > fv) { fv = v; foe = Number(i); }
+      }
+      const c = bv >= fv * 0.8 && best >= 0 ? best : foe;
+      return c >= 0 ? { type: 'ult', cell: c } : null;
+    }
+    case 'sleepy': {
+      // ловушка через 6–8 клеток перед самым богатым соперником (туда чаще всего приходят)
+      const t = others.filter(q => !g.sameTeam(p, q)).sort((a, b) => b.money - a.money)[0];
+      if (!t) return null;
+      const [r, k] = g.rk(t), ring = g.rings[r];
+      for (const d of [7, 6, 8, 5, 9]) {
+        const ci = ring[(k + d) % ring.length], c = g.cells[ci];
+        if (['start', 'jail', 'gotojail'].includes(c.type) || g.traps[ci] || g.players.some(q => !q.bankrupt && q.pos === ci)) continue;
+        return { type: 'ult', cell: ci, kind: g.rng() < 0.4 ? 'bed' : 'trap' };
+      }
+      return null;
+    }
     case 'demolisher': {
       let best = -1, bh = 0;
       for (const i in g.own) { const o = g.own[i]; if (o && o.owner !== p.id && o.houses > bh && !g.sameTeam(p, g.player(o.owner))) { bh = o.houses; best = Number(i); } }

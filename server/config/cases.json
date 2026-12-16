@@ -40,7 +40,10 @@
     "nick:none",
     "house:classic",
     "emote:wave",
-    "pet:none"
+    "pet:none",
+    "emote:gg",
+    "emote:laugh",
+    "emote:dance"
   ],
   "items": {
     "token:sedan": {
@@ -436,11 +439,11 @@
       "rarity": "res"
     },
     "emote:dance": {
-      "name": "Эмоция: Танец «Твист»",
+      "name": "Танец: «Твист»",
       "rarity": "res"
     },
     "emote:dance2": {
-      "name": "Эмоция: Танец «Робот»",
+      "name": "Танец: «Робот»",
       "rarity": "cls"
     },
     "emote:flip": {
@@ -506,6 +509,30 @@
     "pet:phoenix": {
       "name": "Питомец: Феникс ★",
       "rarity": "gold"
+    },
+    "emote:gg": {
+      "name": "Эмоция: GG",
+      "rarity": "mil"
+    },
+    "emote:cool": {
+      "name": "Эмоция: Крутой",
+      "rarity": "mil"
+    },
+    "emote:wow": {
+      "name": "Эмоция: Вау",
+      "rarity": "mil"
+    },
+    "emote:think": {
+      "name": "Эмоция: Хмм...",
+      "rarity": "mil"
+    },
+    "emote:floss": {
+      "name": "Танец: Флосс",
+      "rarity": "cls"
+    },
+    "emote:disco": {
+      "name": "Танец: Диско",
+      "rarity": "cov"
     }
   },
   "cases": {
@@ -687,7 +714,12 @@
         "emote:dance2",
         "emote:flip",
         "emote:money",
-        "emote:dance3"
+        "emote:dance3",
+        "emote:cool",
+        "emote:wow",
+        "emote:think",
+        "emote:floss",
+        "emote:disco"
       ]
     },
     "pets": {

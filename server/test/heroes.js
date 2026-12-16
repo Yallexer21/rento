@@ -16,7 +16,7 @@ for (let s = 1; s <= N; s++) {
   const n = 2 + (s % 3);
   const host = g.addPlayer('Хост'); for (let i = 1; i < n; i++) g.addPlayer('Бот' + i, { bot: true });
   g.players[0].bot = true;
-  for (let i = 0; i < n; i++) g.players[i].hero = H[(s + i * 3) % H.length];
+  const sh = H.slice().sort(() => Math.random() - 0.5); for (let i = 0; i < n; i++) g.players[i].hero = sh[i];
   g.start(host);
   for (const p of g.players) st[p.hero].games++;
   let steps = 0;

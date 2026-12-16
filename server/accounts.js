@@ -415,8 +415,8 @@ function shopExchange(acc, n) {
 
 // ---------- ПЕРСОНАЖИ, ПРОКАЧКА И ТРОФЕИ ----------
 // На старте у всех только Монетыч. Остальных можно получить ТОЛЬКО за гемы (редкая валюта).
-const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'demolisher', 'thief', 'auctioneer', 'sheriff', 'magician', 'baron'];
-const HERO_GEMS = { builder: 15, racer: 30, lawyer: 30, demolisher: 30, thief: 50, sheriff: 50, auctioneer: 50, magician: 80, baron: 150 };   // цена в гемах
+const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'demolisher', 'thief', 'auctioneer', 'sheriff', 'sleepy', 'magician', 'thunder', 'baron'];
+const HERO_GEMS = { builder: 15, racer: 30, lawyer: 30, demolisher: 30, thief: 50, sheriff: 50, sleepy: 50, thunder: 80, auctioneer: 50, magician: 80, baron: 150 };   // цена в гемах
 const LV_COST = [0, 0, 80, 150, 250, 400, 600, 900];   // цена перехода на уровень 2..7
 // Путь трофеев: монеты, гемы и бесплатные кейсы; на границах лиг — большие награды
 const ROAD = [
