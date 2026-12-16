@@ -6,17 +6,17 @@ const cfg = f => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config',
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const N = Number(process.argv[2]) || 300;
 const map = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'maps', '0-rento.json')));
-const TOK = { ram: 'car', rocket: 'rocket', claws: 'cat', curse: 'pumpkin', tax: 'crown', magic: 'mage', blade: 'knight', shot: 'pawn' };
-const W = Object.keys(TOK); const st = {}; for (const w of W) st[w] = { games: 0, wins: 0 };
+const HS = Object.keys(Game.HEROES);
+const W = Object.keys(Game.WEAPONS).filter(k => Game.WEAPONS[k].hero); const st = {}; for (const w of W) st[w] = { games: 0, wins: 0 };
 let atk = 0, ko = 0, fin = 0;
 const o = Game.prototype.attack; Game.prototype.attack = function (p, t) { o.call(this, p, t); atk++; ko += this.lastAttack.ko.length; };
 for (let s = 1; s <= N; s++) {
   let t = 0;
   const g = new Game({ board: map.board, rules: { ...cfg('rules.json'), ...(map.rules || {}), maxRounds: 40 }, cards: { ...cfg('cards.json'), ...(map.cards || {}) }, rng: mulberry32(s * 13), now: () => t });
-  const n = 2 + (s % 3);
+  const n = process.argv[3] ? Number(process.argv[3]) : 2 + (s % 3);
   const host = g.addPlayer('Хост'); for (let i = 1; i < n; i++) g.addPlayer('Бот' + i, { bot: true });
   g.players[0].bot = true;
-  for (let i = 0; i < n; i++) { g.players[i].hero = 'banker'; g.players[i].token = TOK[W[(s + i * 3) % W.length]]; }
+  for (let i = 0; i < n; i++) { g.players[i].hero = HS[(s + i * 3) % HS.length]; }
   g.start(host);
   for (const p of g.players) st[g.weaponOf(p)].games++;
   let steps = 0;

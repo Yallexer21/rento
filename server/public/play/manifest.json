@@ -1,1 +1,1 @@
-{"name":"Ренто","short_name":"Ренто","start_url":"/play/","display":"fullscreen","orientation":"landscape","background_color":"#000000","theme_color":"#F2A12E","icons":[{"src":"index.apple-touch-icon.png","sizes":"180x180","type":"image/png"}]}
+{"name":"Бизнес Бравл","short_name":"Бизнес Бравл","start_url":"/play/","display":"fullscreen","orientation":"landscape","background_color":"#000000","theme_color":"#F2A12E","icons":[{"src":"index.apple-touch-icon.png","sizes":"180x180","type":"image/png"},{"src":"icon_256.png","sizes":"256x256","type":"image/png"}]}

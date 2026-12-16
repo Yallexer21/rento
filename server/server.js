@@ -495,7 +495,7 @@ async function handleAccount(ws, msg) {
     }
     case 'heroes': {
       if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
-      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc) });
+      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc), info: Game.HEROES, weapons: Game.WEAPONS, hp: Game.HERO_HP });
       break;
     }
     case 'hero_select': case 'hero_buy': case 'hero_upgrade': {
@@ -507,7 +507,7 @@ async function handleAccount(ws, msg) {
         else if (msg.t === 'hero_buy') accounts.heroBuy(ws.acc, h);
         else lv = accounts.heroUpgrade(ws.acc, h);
       } catch (e) { throw new GameError(e.message); }
-      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc), did: msg.t, hero: h, lv });
+      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc), info: Game.HEROES, weapons: Game.WEAPONS, hp: Game.HERO_HP, did: msg.t, hero: h, lv });
       sendAccount(ws);
       if (room) { applyEquip(room, ws); broadcast(room); }
       break;
@@ -754,9 +754,9 @@ function handle(ws, msg) {
 }
 
 const AUTH_PAGE = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ренто — вход</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(#F2503A,#8E120D);font-family:system-ui,sans-serif;color:#fff;text-align:center}
+<title>Бизнес Бравл — вход</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(#F2503A,#8E120D);font-family:system-ui,sans-serif;color:#fff;text-align:center}
 .c{background:#F2992E;border:6px solid #7A3A0A;border-radius:28px;padding:32px 28px;max-width:420px;box-shadow:0 10px 0 #5A2A08}h1{margin:0 0 12px;font-size:34px;text-shadow:0 3px 0 #7A3A0A}p{font-size:20px;margin:8px 0}</style></head>
-<body><div class="c"><h1>РЕНТО</h1><p id="m">Завершаем вход…</p></div><script>
+<body><div class="c"><h1>БИЗНЕС БРАВЛ</h1><p id="m">Завершаем вход…</p></div><script>
 const m=document.getElementById('m');const h=new URLSearchParams(location.hash.slice(1));const s=new URLSearchParams(location.search).get('s');
 const t=h.get('access_token');
 if(!t||!s){m.textContent=h.get('error_description')||'Не получилось войти. Вернись в игру и попробуй ещё раз.';}

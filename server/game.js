@@ -43,7 +43,7 @@ const SKINS = ['lacquer', 'gold', 'silver', 'wood', 'glass', 'marble', 'neon', '
 // Плохие действия карточек/колеса (для Везунчика и Раздающего)
 function isBad(a) {
   return (a.type === 'money' && a.amount < 0) || a.type === 'jail' || a.type === 'repairs' || a.type === 'toEach' || (a.type === 'move' && a.steps < 0)
-    || a.type === 'percent' || a.type === 'givePoorest' || a.type === 'forceMortgage' || (a.type === 'houses' && a.count < 0);
+    || a.type === 'percent' || a.type === 'hurt' || a.type === 'storm' || a.type === 'richTax' || a.type === 'givePoorest' || a.type === 'forceMortgage' || (a.type === 'houses' && a.count < 0);
 }
 
 function randId(rng, len = 10) {
@@ -142,7 +142,7 @@ class Game {
       money: 0, pos: 0, jail: false, jailTurns: 0, jailCards: 0, hand: [],
       bankrupt: false, connected: !bot, debts: [],
       team: null, role: null, token: 'pawn', skin: 'lacquer',
-      hero: bot ? Object.keys(Game.HEROES)[Math.floor(this.rng() * 8)] : 'banker', heroLv: 1, ult: 0,
+      hero: bot ? Object.keys(Game.HEROES)[Math.floor(this.rng() * Object.keys(Game.HEROES).length)] : 'banker', heroLv: 1, ult: 0,
     };
     this.players.push(p);
     if (!this.hostId && !bot) this.hostId = p.id;
@@ -487,6 +487,7 @@ class Game {
         if (this.hasRole(p, 'miser')) rent = Math.round(rent * 0.75);
         if (this.isHero(p, 'thief')) rent = Math.round(rent * 0.93);
         if (this.isHero(owner, 'baron')) rent = Math.round(rent * 1.05);
+        if (this.isHero(p, 'demolisher') && this.own[i].houses > 0) rent = Math.round(rent * 0.8);
         if (p.immune) { p.immune = false; this.say(`${p.name}: иммунитет — аренда за ${c.name} не платится`); break; }
         if (this.stratUse(p, 'shield', `аренда за ${c.name} — 0`)) break;
         if (this.stratUse(owner, 'double', `аренда за ${c.name} ×2`)) rent *= 2;
@@ -548,11 +549,13 @@ class Game {
     banker:     { name: 'Монетыч', role: 'Банкир', rarity: 'common', passive: '+10% к бонусу за круг', ult: 'Кредит', ultText: 'Сразу получаешь 550. Через 4 своих хода банк заберёт 400 обратно', mode: 'any' },
     builder:    { name: 'Кирпич', role: 'Строитель', rarity: 'common', passive: 'Дома на 20% дешевле', ult: 'Стройбригада', ultText: 'Строишь 1 дом бесплатно на любом своём поле — даже без всей группы', mode: 'any', cell: 'build' },
     racer:      { name: 'Турбо', role: 'Гонщик', rarity: 'rare', passive: 'За каждый дубль +80', ult: 'Нитро', ultText: 'Вместо броска сам выбираешь, на сколько пойти: от 2 до 12', mode: 'roll', steps: true },
-    lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 15% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду или налог не платишь', mode: 'any' },
-    thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 8% денег у самого богатого соперника (от 80 до 300)', mode: 'any' },
+    lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 15% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду, налог или атаку не платишь', mode: 'any' },
+    thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 8% денег у самого богатого соперника (от 80 до 300). Шериф ловит за руку', mode: 'any', counters: 'baron' },
     auctioneer: { name: 'Молоток', role: 'Аукционист', rarity: 'epic', passive: 'Выигранный аукцион на 10% дешевле', ult: 'Продано!', ultText: 'Любая свободная территория уходит на аукцион, ты платишь на 30% меньше. Одному случайному сопернику ставить нельзя, а один на один соперник поднимает ставку минимум на 100', mode: 'any', cell: 'free' },
     magician:   { name: 'Мистик Фокс', role: 'Фокусник', rarity: 'mythic', passive: 'Выход из тюрьмы бесплатный', ult: 'Подмена', ultText: 'Вместо броска меняешься местами с выбранным игроком', mode: 'roll', target: true },
     baron:      { name: 'Барон Злато', role: 'Магнат', rarity: 'legendary', passive: '+5% к аренде, которую тебе платят', ult: 'Дивиденды', ultText: 'Получаешь 35 за каждое своё поле не в залоге (от 150 до 400)', mode: 'any' },
+    demolisher: { name: 'Крушила', role: 'Сносчик', rarity: 'rare', passive: 'Аренду за поля с домами платишь на 20% меньше', ult: 'Снос', ultText: 'Сносишь 2 дома на любом поле соперника (отель становится домами)', mode: 'any', cell: 'foehouse', counters: 'builder' },
+    sheriff:    { name: 'Шериф Кольт', role: 'Шериф', rarity: 'epic', passive: 'У тебя нельзя ничего украсть: ульта Шныря, «Грабёж», «Карманник» и нож не работают', ult: 'Облава', ultText: 'Выбранный соперник отправляется в тюрьму и теряет щит/иммунитет', mode: 'any', target: true, counters: 'thief' },
   };
   heroOf(p) { return this.rules.heroes !== false && p && Game.HEROES[p.hero] ? p.hero : null; }
   isHero(p, h) { return this.heroOf(p) === h; }
@@ -604,6 +607,7 @@ class Game {
       case 'thief': {
         const rich = this.alive().filter(q => q !== p && !this.sameTeam(p, q)).sort((x, y) => y.money - x.money)[0];
         if (!rich || rich.money <= 0) this.fail('Не у кого забирать');
+        if (this.isHero(rich, 'sheriff')) { fire(`лезет в карман к ${rich.name}, но шериф ловит за руку! Штраф ${this.money(100)}`, rich.id); this.pay(p, rich, 100, 'пойман шерифом'); break; }
         const v = Math.round(Math.min(300 * k, Math.max(80, rich.money * 0.08 * k)));
         fire(`вытаскивает ${m(v)} у ${rich.name}`, rich.id);
         this.pay(rich, p, v, 'ульта «Ловкие руки»'); break;
@@ -638,6 +642,20 @@ class Game {
         if (tgt.jail) { tgt.jail = false; tgt.jailTurns = 0; }
         this.land(p, true); break;
       }
+      case 'demolisher': {
+        const ci = Math.floor(Number(a.cell));
+        const o = this.own[ci];
+        if (!o || o.owner === p.id || this.sameTeam(p, this.player(o.owner)) || !(o.houses > 0)) this.fail('Выбери поле соперника с домами');
+        const was = o.houses; o.houses = Math.max(0, o.houses - 2);
+        fire(`сносит ${was - o.houses} дом. на ${this.cells[ci].name}`, o.owner); this.lastUlt.cell = ci; break;
+      }
+      case 'sheriff': {
+        const tgt = this.player(a.target);
+        if (!tgt || tgt.bankrupt || tgt === p || this.sameTeam(p, tgt)) this.fail('Выбери соперника');
+        if (tgt.jail) this.fail('Он и так в тюрьме');
+        fire(`арестовывает ${tgt.name}`, tgt.id);
+        tgt.immune = false; this.sendToJail(tgt); break;
+      }
       case 'baron': {
         const n = this.ownedBy(p.id).filter(i => !this.own[i].mortgaged).length;
         const v = Math.round(Math.min(400 * k, Math.max(150, 35 * n * k)));
@@ -649,26 +667,24 @@ class Game {
 
   // ---------- БОИ: персонаж атакует через свою фишку (катализатор) ----------
   // ХП зависит от персонажа и уровня, урон и радиус — от фишки; уровень даёт +5% к урону и +10 ХП
-  static HERO_HP = { banker: 100, builder: 130, racer: 90, lawyer: 110, thief: 90, auctioneer: 110, magician: 95, baron: 100 };
+  static HERO_HP = { banker: 105, builder: 135, racer: 105, lawyer: 110, thief: 95, auctioneer: 120, magician: 105, baron: 100, demolisher: 125, sheriff: 90 };
+  // У каждого персонажа своё оружие: дистанция от min до range клеток. Стреляет он через свою фишку.
   static WEAPONS = {
-    ram:    { name: 'Таран', range: 6, dmg: 31, text: 'Машина таранит цель издалека' },
-    rocket: { name: 'Ракета', range: 5, dmg: 30, area: true, text: 'Взрыв задевает всех на клетке цели' },
-    claws:  { name: 'Когти', range: 4, dmg: 40, text: 'Зверь прыгает на цель вблизи — сильный удар' },
-    curse:  { name: 'Проклятие', range: 4, dmg: 20, slow: true, text: 'Цель проклята: в следующий ход идёт на 2 клетки меньше' },
-    tax:    { name: 'Налог', range: 4, dmg: 18, steal: 10, text: 'Небольшой урон, но забираешь 10 монет' },
-    magic:  { name: 'Магия', range: 5, dmg: 30, text: 'Магический заряд' },
-    blade:  { name: 'Клинок', range: 2, dmg: 45, text: 'Рыцарский удар вблизи' },
-    shot:   { name: 'Выстрел', range: 4, dmg: 30, text: 'Обычный надёжный выстрел' },
+    coins:  { hero: 'banker',     name: 'Монетомёт',      min: 0, range: 2,  dmg: 62, kind: 'spread', text: 'Дробь из монет в упор: 0–2 клетки, очень больно' },
+    brick:  { hero: 'builder',    name: 'Кирпичомёт',     min: 1, range: 5,  dmg: 48, kind: 'lob',    text: 'Кирпич навесом: 1–5 клеток' },
+    nitro:  { hero: 'racer',      name: 'Нитро-таран',    min: 1, range: 6,  dmg: 46, kind: 'dash',   text: 'Фишка таранит цель на скорости: 1–6 клеток' },
+    summon: { hero: 'lawyer',     name: 'Повестка',       min: 2, range: 6,  dmg: 38, slow: true, kind: 'paper', text: '2–6 клеток. Цель вызвана в суд: следующий ход на 2 клетки короче' },
+    knife:  { hero: 'thief',      name: 'Нож-бумеранг',   min: 0, range: 3,  dmg: 50, steal: 30, kind: 'knife', text: '0–3 клетки, заодно вытаскивает 30 монет' },
+    gavel:  { hero: 'auctioneer', name: 'Удар молотком',  min: 0, range: 1,  dmg: 77, kind: 'slam',   text: 'Только по соседу (0–1 клетка), но сильнее всех' },
+    bolt:   { hero: 'magician',   name: 'Цепная молния',  min: 2, range: 7,  dmg: 48, chain: true, kind: 'bolt', text: '2–7 клеток. Перескакивает на соперника рядом с целью (половина урона)' },
+    safe:   { hero: 'baron',      name: 'Сейф с неба',    min: 3, range: 8,  dmg: 42, area: true, kind: 'mortar', text: 'Мортира: 3–8 клеток, бьёт всех на клетке цели и по соседству. Вблизи не стреляет' },
+    wreck:  { hero: 'demolisher', name: 'Шар-баба',       min: 0, range: 2,  dmg: 64, kind: 'swing',  text: 'Тяжёлый шар на цепи: 0–2 клетки' },
+    rifle:  { hero: 'sheriff',    name: 'Винтовка',       min: 4, range: 12, dmg: 48, kind: 'snipe',  text: 'Снайпер: 4–12 клеток. Вблизи стрелять не может' },
+    shot:   { hero: '',           name: 'Выстрел',        min: 0, range: 4,  dmg: 41, kind: 'ball',   text: 'Обычный выстрел' },
   };
   weaponOf(p) {
-    const t = p.token || 'pawn';
-    if (['car', 'taxi', 'police', 'sedan', 'hatch', 'wagon', 'rover'].includes(t)) return 'ram';
-    if (['rocket', 'turbine'].includes(t)) return 'rocket';
-    if (['cat', 'fox', 'redfox', 'panda', 'bunny', 'frog', 'penguin'].includes(t)) return 'claws';
-    if (['pumpkin', 'skull', 'lantern', 'candles', 'coffin', 'skel_mage', 'skel_minion'].includes(t)) return 'curse';
-    if (['crown', 'hat'].includes(t)) return 'tax';
-    if (['mage', 'hooded', 'lamp'].includes(t)) return 'magic';
-    if (['knight', 'barbarian', 'rogue', 'skel_warrior', 'skel_rogue'].includes(t)) return 'blade';
+    const h = this.heroOf(p);
+    for (const k in Game.WEAPONS) if (h && Game.WEAPONS[k].hero === h) return k;
     return 'shot';
   }
   combatOn() { return this.rules.heroes !== false && this.rules.combat !== false; }
@@ -681,40 +697,57 @@ class Game {
     const L = this.rings[r1].length, d = Math.abs(k1 - k2);
     return Math.min(d, L - d);
   }
+  // атаковать можно только ВМЕСТО хода: до броска кубиков
+  canAttackNow(p) {
+    return this.combatOn() && !p.bankrupt && !p.jail && p === this.cur() && this.phase === 'roll' && p.attackTurn !== this.turnSeq;
+  }
   targetsOf(p) {
     if (!this.combatOn() || p.bankrupt) return [];
     const w = Game.WEAPONS[this.weaponOf(p)];
-    return this.alive().filter(q => q !== p && !this.sameTeam(p, q) && this.cellDist(p, q) <= w.range).map(q => q.id);
+    return this.alive().filter(q => q !== p && !this.sameTeam(p, q)).filter(q => { const d = this.cellDist(p, q); return d >= (w.min || 0) && d <= w.range; }).map(q => q.id);
   }
   attack(p, tid) {
     if (!this.combatOn()) this.fail('Бои выключены');
     if (p.jail) this.fail('Из тюрьмы атаковать нельзя');
     if (p.attackTurn === this.turnSeq) this.fail('Атаковать можно один раз за ход');
-    if (!['roll', 'done'].includes(this.phase)) this.fail('Сейчас нельзя');
+    if (this.phase !== 'roll') this.fail('Атака — вместо хода: только до броска кубиков');
     const t = this.player(tid);
     if (!t || t.bankrupt || t === p) this.fail('Выбери соперника');
-    if (!this.targetsOf(p).includes(t.id)) this.fail('Цель слишком далеко');
+    if (!this.targetsOf(p).includes(t.id)) {
+      const w0 = Game.WEAPONS[this.weaponOf(p)], d0 = this.cellDist(p, t);
+      this.fail(d0 < (w0.min || 0) ? 'Цель слишком близко для этого оружия' : 'Цель слишком далеко');
+    }
     const wk = this.weaponOf(p), w = Game.WEAPONS[wk];
     p.attackTurn = this.turnSeq;
-    let victims = [t];
-    if (w.area) victims = this.alive().filter(q => q !== p && q.pos === t.pos && !this.sameTeam(p, q));
-    const dmg = this.atkDmg(p), hits = [], kos = [];
-    for (const v of victims) {
-      if (v.immune) { v.immune = false; hits.push({ id: v.id, dmg: 0, blocked: true }); this.say(`${v.name}: иммунитет — атака отбита`); continue; }
+    const foes = this.alive().filter(q => q !== p && !this.sameTeam(p, q));
+    let victims = [{ v: t, k: 1 }];
+    if (w.area) victims = foes.filter(q => this.cellDist(q, t) <= 1).map(q => ({ v: q, k: q === t ? 1 : 0.5 }));
+    if (w.chain) {
+      const near = foes.filter(q => q !== t && this.cellDist(q, t) <= 3).sort((x, y) => this.cellDist(x, t) - this.cellDist(y, t))[0];
+      if (near) victims.push({ v: near, k: 0.5 });
+    }
+    const base = this.atkDmg(p), hits = [], kos = [];
+    for (const { v, k } of victims) {
+      const dmg = Math.round(base * k);
+      if (v.immune) { v.immune = false; hits.push({ id: v.id, dmg: 0, blocked: true }); this.say(`${v.name}: щит — атака отбита`); continue; }
       v.hp = Math.max(0, (v.hp ?? this.maxHp(v)) - dmg);
       hits.push({ id: v.id, dmg });
-      if (w.steal) this.pay(v, p, w.steal, 'атака: налог');
-      if (w.slow) v.slowed = 2;
+      if (w.steal && v === t) { if (this.isHero(v, 'sheriff')) this.say('Шериф не даёт обчистить карманы'); else this.pay(v, p, w.steal, 'атака: нож'); }
+      if (w.slow && v === t) v.slowed = 2;
       if (v.hp <= 0) {
         kos.push(v.id);
-        const loot = Math.min(150, Math.max(50, Math.round(Math.max(0, v.money) * 0.06)));
+        const loot = Math.min(300, Math.max(100, Math.round(Math.max(0, v.money) * 0.1)));
         this.say(`${v.name} в нокауте! Отдаёт ${this.money(loot)} игроку ${p.name}`);
         this.pay(v, p, loot, 'нокаут');
         v.hp = this.maxHp(v);
+        if (this.heroOf(p)) p.ult = Math.min(100, (p.ult || 0) + 25);
+        v.ult = Math.max(0, (v.ult || 0) - 20);
       }
     }
-    this.lastAttack = { id: (this.lastAttack ? this.lastAttack.id : 0) + 1, from: p.id, weapon: wk, hits, ko: kos };
-    this.say(`${p.name} атакует (${w.name}) ${victims.map(v => v.name).join(', ')}: −${dmg} ХП`);
+    // атака заменяет ход: кубики больше не бросаешь
+    this.phase = 'done'; this.canRollAgain = false;
+    this.lastAttack = { id: (this.lastAttack ? this.lastAttack.id : 0) + 1, from: p.id, weapon: wk, kind: w.kind, hits, ko: kos };
+    this.say(`${p.name} атакует (${w.name}) ${victims.map(x => x.v.name).join(', ')}`);
   }
 
   // ---------- стратегические карты: держишь «в руке» и играешь в нужный момент ----------
@@ -809,6 +842,14 @@ class Game {
       case 'houses': return a.count > 0 ? `Получаешь ${a.count} бесплатных дома (если есть где строить)` : `Теряешь ${-a.count} дома`;
       case 'buyNext': return 'Идёшь на ближайшее свободное поле — можно его купить';
       case 'moveToType': return a.kind === 'parking' ? 'Едешь на парковку' + (this.rules.parkingPaysJackpot && this.jackpot ? ` и забираешь копилку ${m(this.jackpot)}` : '') : 'Перемещаешься';
+      case 'heal': return this.combatOn() ? `Лечишься: +${a.amount} ХП` : `Получаешь +${m(a.amount)}`;
+      case 'hurt': return this.combatOn() ? `Теряешь ${a.amount} ХП (до нокаута не опустит)` : `Платишь ${m(a.amount)}`;
+      case 'ult': return this.heroOf(p) ? `Ульта заряжается на +${a.amount}%` : `Получаешь +${m(a.amount * 2)}`;
+      case 'shield': return 'Щит: следующая аренда, налог или атака на тебя не сработает';
+      case 'poorBonus': { const poorest = this.alive().slice().sort((x, y) => x.money - y.money)[0] === p; return poorest ? `Ты беднее всех — получаешь ${m(a.big)}` : `Получаешь ${m(a.small)} (беднейший получил бы ${m(a.big)})`; }
+      case 'richTax': { const richest = this.alive().slice().sort((x, y) => y.money - x.money)[0] === p; return richest ? `Ты богаче всех — платишь ${a.percent}% наличных: ${m(Math.floor(Math.max(0, p.money) * a.percent / 100))}` : 'Ты не самый богатый — налог тебя не касается'; }
+      case 'storm': return 'У каждого игрока самое застроенное поле теряет 1 дом';
+      case 'healAll': return this.combatOn() ? `Все игроки лечатся на +${a.amount} ХП` : 'Ничего не происходит';
       case 'freeUnmortgage': return 'Самое дорогое заложенное поле выкупается бесплатно';
       case 'forceMortgage': return 'Самое дешёвое поле без домов уходит в залог, денег не получаешь';
       case 'givePoorest': { const q = others.slice().sort((x, y) => x.money - y.money)[0]; return q ? `Отдаёшь ${m(a.amount)} самому бедному — ${q.name}` : ''; }
@@ -974,6 +1015,42 @@ class Game {
         }
         break;
       }
+      case 'heal':
+        if (this.combatOn()) p.hp = Math.min(this.maxHp(p), (p.hp ?? this.maxHp(p)) + a.amount);
+        else { p.money += a.amount; this.logTransfer({ from: null, to: p.id, amount: a.amount, reason: why || 'карточка' }); }
+        break;
+      case 'hurt':
+        if (this.combatOn()) p.hp = Math.max(1, (p.hp ?? this.maxHp(p)) - a.amount);
+        else this.pay(p, null, a.amount, why || 'карточка', true);
+        break;
+      case 'ult':
+        if (this.heroOf(p)) { const was = p.ult || 0; p.ult = Math.min(100, was + a.amount); if (p.ult >= 100 && was < 100) this.say(`${p.name}: ульта готова!`); }
+        else { p.money += a.amount * 2; this.logTransfer({ from: null, to: p.id, amount: a.amount * 2, reason: why || 'карточка' }); }
+        break;
+      case 'shield': p.immune = true; break;
+      case 'poorBonus': {
+        const poorest = this.alive().slice().sort((x, y) => x.money - y.money)[0] === p;
+        const v = poorest ? a.big : a.small;
+        p.money += v; this.logTransfer({ from: null, to: p.id, amount: v, reason: why || 'пособие' });
+        break;
+      }
+      case 'richTax': {
+        const richest = this.alive().slice().sort((x, y) => y.money - x.money)[0] === p;
+        if (richest) { const sum = Math.floor(Math.max(0, p.money) * a.percent / 100); if (sum > 0) this.pay(p, null, sum, why || 'налог на богатство', true); }
+        break;
+      }
+      case 'storm': {
+        let n = 0;
+        for (const q of this.alive()) {
+          const c = this.ownedBy(q.id).filter(i => this.own[i].houses > 0).sort((x, y) => this.own[y].houses - this.own[x].houses);
+          if (c.length) { this.own[c[0]].houses--; n++; }
+        }
+        this.say(n ? `Ураган сносит ${n} дом.` : 'Ураган прошёл мимо — домов нет');
+        break;
+      }
+      case 'healAll':
+        if (this.combatOn()) for (const q of this.alive()) q.hp = Math.min(this.maxHp(q), (q.hp ?? this.maxHp(q)) + a.amount);
+        break;
       case 'freeUnmortgage': {
         const m = this.ownedBy(p.id).filter(i => this.own[i].mortgaged).sort((x, y) => (this.cells[y].price || 0) - (this.cells[x].price || 0));
         if (m.length) { this.own[m[0]].mortgaged = false; this.say(`${p.name} бесплатно выкупает ${this.cells[m[0]].name}`); }
@@ -1028,7 +1105,7 @@ class Game {
     this.phase = 'roll';
     // в минусе и продать нечего — сразу банкрот, иначе игрок сначала выходит из минуса
     const np = this.players[i];
-    if (this.combatOn() && np.hp != null) np.hp = Math.min(this.maxHp(np), np.hp + 10);   // понемногу восстанавливается
+    if (this.combatOn() && np.hp != null) np.hp = Math.min(this.maxHp(np), np.hp + 5);   // понемногу восстанавливается
     if (np.loan) {
       np.loan.turns--;
       if (np.loan.turns <= 0) { const v = np.loan.amount; np.loan = null; this.say(`${np.name} возвращает кредит ${this.money(v)}`); this.pay(np, null, v, 'возврат кредита'); }
@@ -1234,6 +1311,7 @@ class Game {
             break;
           }
           case 'steal': {
+            if (this.isHero(tgt, 'sheriff')) { this.stratUse(p, kind, `пытается ограбить шерифа ${tgt.name} — не вышло`); break; }
             this.stratUse(p, kind, `забирает 300 у ${tgt.name}`);
             this.pay(tgt, p, 300, 'карта «Грабёж»');
             break;
@@ -1352,6 +1430,7 @@ class Game {
           }
           case 'pickpocket': {
             const th = (tgt.hand || []);
+            if (this.isHero(tgt, 'sheriff')) { this.stratUse(p, kind, `шериф ${tgt.name} не даёт себя обокрасть`); break; }
             if (!th.length) { this.stratUse(p, kind, `у ${tgt.name} нет карт — карманник ушёл ни с чем`); break; }
             const k2 = th.splice(Math.floor(this.rng() * th.length), 1)[0];
             p.hand = p.hand || [];

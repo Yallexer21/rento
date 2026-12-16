@@ -415,15 +415,19 @@ function shopExchange(acc, n) {
 
 // ---------- ПЕРСОНАЖИ, ПРОКАЧКА И ТРОФЕИ ----------
 // На старте у всех только Монетыч. Остальных можно получить ТОЛЬКО за гемы (редкая валюта).
-const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'thief', 'auctioneer', 'magician', 'baron'];
-const HERO_GEMS = { builder: 15, racer: 30, lawyer: 30, thief: 50, auctioneer: 50, magician: 80, baron: 150 };   // цена в гемах
+const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'demolisher', 'thief', 'auctioneer', 'sheriff', 'magician', 'baron'];
+const HERO_GEMS = { builder: 15, racer: 30, lawyer: 30, demolisher: 30, thief: 50, sheriff: 50, auctioneer: 50, magician: 80, baron: 150 };   // цена в гемах
 const LV_COST = [0, 0, 80, 150, 250, 400, 600, 900];   // цена перехода на уровень 2..7
-// Путь трофеев: монеты и гемы (персонажей здесь нет — их покупают только за гемы)
+// Путь трофеев: монеты, гемы и бесплатные кейсы; на границах лиг — большие награды
 const ROAD = [
-  { at: 10, coins: 50 }, { at: 30, gems: 1 }, { at: 60, coins: 80 }, { at: 100, gems: 1 },
-  { at: 150, coins: 120 }, { at: 220, gems: 1 }, { at: 300, coins: 150 }, { at: 400, gems: 2 },
-  { at: 500, coins: 200 }, { at: 620, gems: 2 }, { at: 750, coins: 250 }, { at: 900, gems: 2 },
-  { at: 1100, coins: 300 }, { at: 1300, gems: 3 }, { at: 1500, coins: 400 }, { at: 1800, gems: 3 }, { at: 2200, gems: 5 },
+  { at: 10, coins: 60 }, { at: 25, gems: 1 }, { at: 40, case: 'classic' }, { at: 50, gems: 3, big: true },
+  { at: 70, coins: 100 }, { at: 90, case: 'style' }, { at: 110, gems: 2 }, { at: 130, coins: 150 },
+  { at: 150, case: 'city', big: true }, { at: 180, gems: 3 }, { at: 210, coins: 200 }, { at: 250, case: 'zoo' },
+  { at: 300, gems: 3 }, { at: 350, gems: 6, big: true }, { at: 400, case: 'pets' }, { at: 450, coins: 300 },
+  { at: 520, gems: 4 }, { at: 600, case: 'heroes', big: true }, { at: 680, coins: 400 }, { at: 760, gems: 5 },
+  { at: 850, case: 'build' }, { at: 950, coins: 500 }, { at: 1000, gems: 10, big: true }, { at: 1150, case: 'spooky' },
+  { at: 1300, gems: 6 }, { at: 1500, case: 'heroes', big: true }, { at: 1700, coins: 800 }, { at: 1900, gems: 8 },
+  { at: 2200, gems: 20, big: true }, { at: 2500, coins: 1500 },
 ];
 function heroesOf(acc) {
   if (!acc.heroes) acc.heroes = {};
@@ -471,6 +475,11 @@ function addTrophies(acc, hero, delta) {
       acc.road[r.at] = true;
       if (r.coins) { acc.coins += r.coins; got.push({ name: `Путь трофеев: ${r.at}`, coins: r.coins }); }
       if (r.gems) { acc.gems = (acc.gems || 0) + r.gems; got.push({ name: `Путь трофеев: ${r.at}`, gems: r.gems }); }
+      if (r.case && CASES.cases[r.case]) {
+        const item = rollItem(r.case);
+        if (owns(acc, item)) { const v = Math.round(CASES.cases[r.case].price * 0.6); acc.coins += v; got.push({ name: `Путь трофеев: ${CASES.cases[r.case].name}`, coins: v }); }
+        else { acc.inv[item] = 1; got.push({ name: `Путь трофеев: ${CASES.cases[r.case].name}`, item }); }
+      }
     }
   }
   save(acc);
@@ -479,7 +488,7 @@ function addTrophies(acc, hero, delta) {
 function heroesView(acc) {
   const H = heroesOf(acc);
   return { list: HERO_LIST.map(h => ({ id: h, owned: !!H[h], lv: H[h] ? H[h].lv : 0, tr: H[h] ? H[h].tr : 0, gems: HERO_GEMS[h] || 0 })),
-    sel: selHero(acc), trophies: trophies(acc), lvCost: LV_COST, road: ROAD.map(r => ({ ...r, got: !!(acc.road || {})[r.at] })) };
+    sel: selHero(acc), trophies: trophies(acc), lvCost: LV_COST, road: ROAD.map(r => ({ ...r, caseName: r.case && CASES.cases[r.case] ? CASES.cases[r.case].name : undefined, got: !!(acc.road || {})[r.at] })) };
 }
 
 // ---------- ДРУЗЬЯ ----------

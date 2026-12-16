@@ -11,6 +11,15 @@ function botUlt(g, p) {
     case 'lawyer': return p.immune ? null : { type: 'ult' };
     case 'thief': return others.some(q => q.money > 0) ? { type: 'ult' } : null;
     case 'baron': return { type: 'ult' };
+    case 'demolisher': {
+      let best = -1, bh = 0;
+      for (const i in g.own) { const o = g.own[i]; if (o && o.owner !== p.id && o.houses > bh && !g.sameTeam(p, g.player(o.owner))) { bh = o.houses; best = Number(i); } }
+      return best >= 0 ? { type: 'ult', cell: best } : null;
+    }
+    case 'sheriff': {
+      const t = others.filter(q => !q.jail && !g.sameTeam(p, q)).sort((a, b) => b.money - a.money)[0];
+      return t ? { type: 'ult', target: t.id } : null;
+    }
     case 'builder': { const own = g.ownedBy(p.id); const c = own.find(i => !g.canBuild(p.id, i, true)) ?? own.find(i => !g.canFreeHouse(p, i)); return c !== undefined ? { type: 'ult', cell: c } : null; }
     case 'auctioneer': {
       const free = g.cells.map((c, i) => i).filter(i => ['property', 'station', 'utility'].includes(g.cells[i].type) && !g.own[i]);
@@ -80,11 +89,14 @@ function botAction(g, pid) {
 
   { const u = botUlt(g, p); if (u) return u; }
   // бой: бьём, если кто-то в радиусе (особенно если можно добить)
-  if (g.combatOn() && ['roll', 'done'].includes(g.phase) && !p.jail && p.attackTurn !== g.turnSeq) {
+  // атака — вместо хода: добиваем всегда, иначе иногда (стоять на месте тоже не всегда выгодно)
+  if (g.canAttackNow(p)) {
     const ts = g.targetsOf(p).map(id => g.player(id));
     if (ts.length) {
       ts.sort((a, b) => (a.hp ?? 100) - (b.hp ?? 100));
-      return { type: 'attack', target: ts[0].id };
+      const dmg = g.atkDmg(p);
+      const kill = (ts[0].hp ?? 100) <= dmg && !ts[0].immune;
+      if (kill || g.rng() < 0.4) return { type: 'attack', target: ts[0].id };
     }
   }
   switch (g.phase) {
