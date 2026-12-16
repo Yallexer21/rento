@@ -1270,11 +1270,9 @@ class Game {
       case 'decline': {
         mine();
         if (this.phase !== 'decide') this.fail('Нечего отказываться');
-        if (this.rules.auctions) {
-          this.startAuction(p.pos);
-          this.auction.passed.push(pid);   // отказался покупать = спасовал; торгуются остальные
-          if (!this.alive().some(q => q.id !== pid)) this.closeAuction();
-        } else this.phase = 'done';
+        // отказался покупать по полной цене — поле уходит на аукцион, и ты тоже можешь торговаться
+        if (this.rules.auctions) this.startAuction(p.pos);
+        else this.phase = 'done';
         break;
       }
       case 'bid': {
