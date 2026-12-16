@@ -524,8 +524,11 @@ async function handleAccount(ws, msg) {
     case 'dev_coins': {
       if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
       if (String(msg.code || '').trim().toUpperCase() !== DEV_CODE) throw new GameError('Неверный код разработчика');
-      ws.acc.coins += 1000; accounts.save(ws.acc);
+      if (msg.what === 'gems') ws.acc.gems = (ws.acc.gems || 0) + 50;
+      else ws.acc.coins += 1000;
+      accounts.save(ws.acc);
       sendAccount(ws);
+      if (msg.what === 'gems') send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc), info: Game.HEROES, weapons: Game.WEAPONS, hp: Game.HERO_HP });
       break;
     }
   }
