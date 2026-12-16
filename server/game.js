@@ -816,11 +816,17 @@ class Game {
     const base = this.atkDmg(p), hits = [], kos = [];
     for (const { v, k } of victims) {
       let dmg = Math.round(base * k);
+      // толпой одного бить невыгодно: каждое следующее попадание по цели за круг на 40% слабее
+      const hr = (v.hitRound && v.hitRound.r === this.round) ? v.hitRound : { r: this.round, n: 0 };
+      if (hr.n > 0) dmg = Math.round(dmg * Math.pow(0.6, hr.n));
       const vm = this.marks[v.pos];
       if (this.isHero(p, 'thunder') && vm && vm.kind === 'storm' && vm.owner === p.id) { dmg *= 2; this.say(`Удар с тучи по ${v.name}: урон ×2`); }
       if (v.immune) { v.immune = false; hits.push({ id: v.id, dmg: 0, blocked: true }); this.say(`${v.name}: щит — атака отбита`); continue; }
       v.hp = Math.max(0, (v.hp ?? this.maxHp(v)) - dmg);
-      hits.push({ id: v.id, dmg });
+      hits.push({ id: v.id, dmg, weak: hr.n > 0 });
+      v.hitRound = { r: this.round, n: hr.n + 1 };
+      // месть: жертва копит суперспособность быстрее
+      if (this.heroOf(v)) v.ult = Math.min(100, (v.ult || 0) + 15);
       if (w.steal && v === t) { if (this.isHero(v, 'sheriff')) this.say('Шериф не даёт обчистить карманы'); else this.pay(v, p, w.steal, 'атака: нож'); }
       if (w.slow && v === t) v.slowed = 2;
       if (v.hp <= 0) {
