@@ -1681,7 +1681,7 @@ class Game {
       roles: ROLES,
       players: this.players.map(p => ({
         team: p.team, role: p.role, token: p.token, skin: p.skin || 'lacquer',
-        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
+        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', pet: p.pet || 'none', nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
         id: p.id, name: p.name, color: p.color, bot: p.bot, money: p.money, pos: p.pos,
         jail: p.jail, jailCards: p.jailCards, hand: p.id === pid ? (p.hand || []) : [], handCount: (p.hand || []).length, cardUsed: p.usedCardTurn === this.turnSeq, bankrupt: p.bankrupt, connected: p.connected,
         debt: this.debtTotal(p), worth: this.liquidValue(p),

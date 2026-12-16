@@ -86,7 +86,7 @@ function save(acc) {
 function freshAcc(nick, pass) {
   const salt = crypto.randomBytes(12).toString('hex');
   return { nick: String(nick).trim(), salt, hash: hashPass(pass, salt), coins: 200, gems: 0, inv: {}, sessions: [],
-    equip: { token: 'pawn', skin: 'lacquer', dice: 'ivory', trail: 'none', frame: 'none', title: 'none', nick: 'none', house: 'classic' },
+    equip: { token: 'pawn', skin: 'lacquer', dice: 'ivory', trail: 'none', frame: 'none', title: 'none', nick: 'none', house: 'classic', pet: 'none' },
     stats: { games: 0, wins: 0, opened: 0 }, lastDaily: '' , created: Date.now() };
 }
 function newSession(acc) {
@@ -140,7 +140,7 @@ function canUse(acc, slot, value) {
   return owns(acc, `${slot}:${value}`);
 }
 function equip(acc, slot, value) {
-  if (!['token', 'skin', 'dice', 'trail', 'frame', 'title', 'nick', 'house'].includes(slot)) throw new Error('Нет такого слота');
+  if (!['token', 'skin', 'dice', 'trail', 'frame', 'title', 'nick', 'house', 'pet'].includes(slot)) throw new Error('Нет такого слота');
   if (!canUse(acc, slot, value)) throw new Error('Этого предмета нет в инвентаре');
   acc.equip[slot] = value;
   save(acc);

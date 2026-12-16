@@ -2,6 +2,7 @@
   "name": "Казахстан",
   "desc": "Классическое поле на 40 клеток: города Казахстана, Колесо фортуны и Русская рулетка.",
   "board": {
+    "_info": "ПОЛЕ ИГРЫ. Меняй названия, цены, ренту. Клетки идут по кругу, начиная со Старта (индекс 0). Типы: start, property, station, utility, tax, chance, chest, jail, gotojail, parking, wheel, roulette.",
     "currency": "₸",
     "groups": {
       "brown": {

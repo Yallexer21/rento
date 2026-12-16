@@ -39,7 +39,8 @@
     "title:none",
     "nick:none",
     "house:classic",
-    "emote:wave"
+    "emote:wave",
+    "pet:none"
   ],
   "items": {
     "token:sedan": {
@@ -457,6 +458,54 @@
     "skin:crystal": {
       "name": "Материал: Стекло (хрусталь)",
       "rarity": "cov"
+    },
+    "pet:cat": {
+      "name": "Питомец: Котёнок",
+      "rarity": "mil"
+    },
+    "pet:bunny": {
+      "name": "Питомец: Крольчонок",
+      "rarity": "mil"
+    },
+    "pet:frog": {
+      "name": "Питомец: Лягушонок",
+      "rarity": "mil"
+    },
+    "pet:firefly": {
+      "name": "Питомец: Светлячок",
+      "rarity": "mil"
+    },
+    "pet:penguin": {
+      "name": "Питомец: Пингвинчик",
+      "rarity": "res"
+    },
+    "pet:fox": {
+      "name": "Питомец: Лисёнок",
+      "rarity": "res"
+    },
+    "pet:ghost": {
+      "name": "Питомец: Призрачок",
+      "rarity": "res"
+    },
+    "pet:bee": {
+      "name": "Питомец: Пчёлка",
+      "rarity": "res"
+    },
+    "pet:panda": {
+      "name": "Питомец: Пандочка",
+      "rarity": "cls"
+    },
+    "pet:drone": {
+      "name": "Питомец: Дрон",
+      "rarity": "cls"
+    },
+    "pet:ufo": {
+      "name": "Питомец: НЛО",
+      "rarity": "cov"
+    },
+    "pet:phoenix": {
+      "name": "Питомец: Феникс ★",
+      "rarity": "gold"
     }
   },
   "cases": {
@@ -639,6 +688,26 @@
         "emote:flip",
         "emote:money",
         "emote:dance3"
+      ]
+    },
+    "pets": {
+      "name": "Кейс питомцев",
+      "price": 140,
+      "color": "#FF8FB1",
+      "icon": "pet",
+      "items": [
+        "pet:cat",
+        "pet:bunny",
+        "pet:frog",
+        "pet:firefly",
+        "pet:penguin",
+        "pet:fox",
+        "pet:ghost",
+        "pet:bee",
+        "pet:panda",
+        "pet:drone",
+        "pet:ufo",
+        "pet:phoenix"
       ]
     }
   },

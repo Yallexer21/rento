@@ -231,7 +231,7 @@ function applyEquip(room, ws) {
   const e = ws.acc.equip || {};
   try { room.game.setToken(ws.pid, e.token || 'pawn'); } catch (err) { /* старая фишка */ }
   try { room.game.setSkin(ws.pid, e.skin || 'lacquer'); } catch (err) { /* старый скин */ }
-  p.diceSkin = e.dice || 'ivory'; p.trail = e.trail || 'none'; p.frame = e.frame || 'none'; p.title = e.title || 'none'; p.nickStyle = e.nick || 'none'; p.houseSkin = e.house || 'classic';
+  p.diceSkin = e.dice || 'ivory'; p.trail = e.trail || 'none'; p.frame = e.frame || 'none'; p.title = e.title || 'none'; p.nickStyle = e.nick || 'none'; p.houseSkin = e.house || 'classic'; p.pet = e.pet || 'none';
   p.nick = ws.acc.nick;
 }
 function sendAccount(ws, extra = {}) {
@@ -590,6 +590,23 @@ function handle(ws, msg) {
       if (!room) throw new GameError('Ты не в комнате');
       room.game.act(ws.pid, msg.a || {});
       broadcast(room);
+      break;
+    }
+    case 'chat': {   // чат комнаты: до 140 символов, не чаще раза в 0.7 с, последние 40 сообщений
+      if (!room) throw new GameError('Ты не в комнате');
+      const text = String(msg.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140);
+      if (!text) break;
+      const now = Date.now();
+      if (ws._chatAt && now - ws._chatAt < 700) throw new GameError('Не так быстро');
+      ws._chatAt = now;
+      const pl = room.game.player(ws.pid);
+      const m = { id: (room.chatSeq = (room.chatSeq || 0) + 1), pid: ws.pid, name: pl ? pl.name : 'Игрок', color: pl ? pl.color : '#888888', nickStyle: (pl && pl.nickStyle) || 'none', text, at: now };
+      room.chat = (room.chat || []).concat([m]).slice(-40);
+      for (const o of room.sockets) send(o, { t: 'chat', msg: m });
+      break;
+    }
+    case 'chat_history': {
+      send(ws, { t: 'chat_history', list: (room && room.chat) || [] });
       break;
     }
     case 'resync': {   // клиент потерял поле/правила — пришлём всё заново
