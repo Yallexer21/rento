@@ -1259,8 +1259,11 @@ class Game {
       case 'decline': {
         mine();
         if (this.phase !== 'decide') this.fail('Нечего отказываться');
-        if (this.rules.auctions) this.startAuction(p.pos);
-        else this.phase = 'done';
+        if (this.rules.auctions) {
+          this.startAuction(p.pos);
+          this.auction.passed.push(pid);   // отказался покупать = спасовал; торгуются остальные
+          if (!this.alive().some(q => q.id !== pid)) this.closeAuction();
+        } else this.phase = 'done';
         break;
       }
       case 'bid': {
@@ -1274,6 +1277,8 @@ class Game {
         au.bid = amount; au.bidder = pid;
         au.endsAt = this.now() + this.rules.auctionSeconds * 1000;
         this.say(`${p.name} ставит ${this.money(amount)}`);
+        // все остальные уже спасовали — соперников нет, поле сразу уходит этому игроку
+        if (!this.alive().some(q => q.id !== pid && !au.passed.includes(q.id))) this.closeAuction();
         break;
       }
       case 'pass': {
