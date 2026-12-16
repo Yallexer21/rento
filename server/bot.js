@@ -12,6 +12,15 @@ function botUlt(g, p) {
     case 'thief': return others.some(q => q.money > 0) ? { type: 'ult' } : null;
     case 'baron': return { type: 'ult' };
     case 'thunder': {
+      // Ураган: если соперник в 3 клетках от моей тучи — задуть его прямо под молнию
+      for (const q of others) {
+        if (g.sameTeam(p, q) || q.jail) continue;
+        const [r, k] = g.rk(q), ring = g.rings[r];
+        for (const d of [3, -3]) {
+          const to = ring[((k + d) % ring.length + ring.length) % ring.length], mk = g.marks[to];
+          if (mk && mk.kind === 'storm' && mk.owner === p.id) return { type: 'ult', target: q.id, dir: d };
+        }
+      }
       // своё самое дорогое поле — Олимпиада, иначе молния по самому дорогому полю соперника
       let best = -1, bv = 0, foe = -1, fv = 0;
       for (const i in g.own) {

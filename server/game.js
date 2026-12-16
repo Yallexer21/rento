@@ -196,7 +196,7 @@ class Game {
   houseRefund(p) { return this.hasRole(p, 'builder') ? 0.75 : this.rules.sellHouseRefund; }
   mortRate(p) { return this.hasRole(p, 'broker') ? 0.6 : this.rules.mortgageRate; }
   houseK() { const h = this.houseMod; return h && this.turnSeq < h.until ? h.k : 1; }
-  houseCost(p, i) { return Math.round(this.cells[i].house * this.houseK() * (this.hasRole(p, 'builder') ? 0.7 : 1) * (this.isHero(p, 'builder') ? 0.8 : 1)); }
+  houseCost(p, i) { return Math.round(this.cells[i].house * this.houseK() * (this.hasRole(p, 'builder') ? 0.7 : 1) * (this.isHero(p, 'builder') ? 0.85 : 1)); }
   jailFine(p) { return this.isHero(p, 'magician') ? 0 : this.rules.jailFine; }
 
   removePlayer(pid) {
@@ -443,9 +443,21 @@ class Game {
     this.say(`${p.name} отправляется в тюрьму`);
   }
 
+  // Гроза (особенность Громыча): чужой, вставший под его тучу, получает удар молнией
+  stormHit(p, i) {
+    const mk = this.marks[i];
+    if (!mk || mk.kind !== 'storm' || !mk.owner || mk.owner === p.id || !this.combatOn()) return;
+    const ow = this.player(mk.owner);
+    if (!ow || ow.bankrupt || this.sameTeam(p, ow)) return;
+    if (p.immune) { p.immune = false; this.say(`${p.name}: щит спас от молнии`); return; }
+    p.hp = Math.max(1, (p.hp ?? this.maxHp(p)) - 25);
+    this.say(`Молния бьёт ${p.name}: −25 ХП`);
+    this.lastZap = { id: (this.lastZap ? this.lastZap.id : 0) + 1, pid: p.id, cell: i };
+  }
   land(p, viaPortal = false) {
     const i = p.pos, c = this.cells[i];
     this.say(`${p.name} → ${c.name}`);
+    this.stormHit(p, i);
     const tr = this.traps[i];
     if (tr && tr.owner !== p.id && !this.sameTeam(p, this.player(tr.owner))) {
       delete this.traps[i];
@@ -457,7 +469,7 @@ class Game {
       } else {
         p.frozen = (p.frozen || 0) + 1;
         this.say(`${p.name} попал в капкан — пропускает ход`);
-        if (own && !own.bankrupt) this.pay(p, own, 150, 'капкан');
+        if (own && !own.bankrupt) this.pay(p, own, 200, 'капкан');
       }
       this.lastTrap = { id: (this.lastTrap ? this.lastTrap.id : 0) + 1, pid: p.id, kind: tr.kind, cell: i };
     }
@@ -504,6 +516,7 @@ class Game {
         let rent = Math.round(this.rentFor(i) * (this.rules.rentMultiplier || 1));
         if (this.hasRole(p, 'miser')) rent = Math.round(rent * 0.75);
         if (this.isHero(p, 'thief')) rent = Math.round(rent * 0.93);
+        if (this.isHero(p, 'lawyer')) rent = Math.round(rent * 0.9);
         if (this.isHero(owner, 'baron')) rent = Math.round(rent * 1.05);
         if (this.isHero(p, 'demolisher') && this.own[i].houses > 0) rent = Math.round(rent * 0.8);
         const mk = this.marks[i];
@@ -525,7 +538,7 @@ class Game {
       case 'tax':
       {
         let tax = this.hasRole(p, 'lucky') ? Math.round(c.amount / 2) : c.amount;
-        if (this.isHero(p, 'lawyer')) tax = Math.round(tax * 0.85);
+        if (this.isHero(p, 'lawyer')) tax = Math.round(tax * 0.7);
         if (p.immune) { p.immune = false; this.say(`${p.name}: иммунитет — налог не платится`); break; }
         this.say(`${p.name} платит налог ${this.money(tax)}${tax < c.amount ? ' (Везунчик: половина)' : ''}`);
         if (this.stratUse(p, 'shield', `${c.name} — не платит`)) break;
@@ -570,16 +583,16 @@ class Game {
   // Сила у всех одинаковая: редкость — только уникальность. Уровень (1–7) даёт +5% к цифрам ульты.
   static HEROES = {
     banker:     { name: 'Монетыч', role: 'Банкир', rarity: 'common', passive: '+10% к бонусу за круг', ult: 'Кредит', ultText: 'Сразу получаешь 550. Через 4 своих хода банк заберёт 400 обратно', mode: 'any' },
-    builder:    { name: 'Кирпич', role: 'Строитель', rarity: 'common', passive: 'Дома на 20% дешевле', ult: 'Стройбригада', ultText: 'Строишь 1 дом бесплатно на любом своём поле — даже без всей группы', mode: 'any', cell: 'build' },
+    builder:    { name: 'Кирпич', role: 'Строитель', rarity: 'common', passive: 'Дома на 15% дешевле', ult: 'Стройбригада', ultText: 'Строишь 1 дом бесплатно на любом своём поле — даже без всей группы', mode: 'any', cell: 'build' },
     racer:      { name: 'Турбо', role: 'Гонщик', rarity: 'rare', passive: 'За каждый дубль +80', ult: 'Нитро', ultText: 'Вместо броска сам выбираешь, на сколько пойти: от 2 до 12', mode: 'roll', steps: true },
-    lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 15% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду, налог или атаку не платишь', mode: 'any' },
-    thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 8% денег у самого богатого соперника (от 80 до 300). Шериф ловит за руку', mode: 'any', counters: 'baron' },
+    lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 30% меньше, аренда на 10% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду, налог или атаку не платишь + гонорар 80', mode: 'any' },
+    thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 10% денег у самого богатого соперника (от 100 до 350). Шериф ловит за руку', mode: 'any', counters: 'baron' },
     auctioneer: { name: 'Молоток', role: 'Аукционист', rarity: 'epic', passive: 'Выигранный аукцион на 10% дешевле', ult: 'Продано!', ultText: 'Любая свободная территория уходит на аукцион, ты платишь на 30% меньше. Одному случайному сопернику ставить нельзя, а один на один соперник поднимает ставку минимум на 100', mode: 'any', cell: 'free' },
     magician:   { name: 'Мистик Фокс', role: 'Фокусник', rarity: 'mythic', passive: 'Выход из тюрьмы бесплатный', ult: 'Подмена', ultText: 'Вместо броска меняешься местами с выбранным игроком', mode: 'roll', target: true },
     baron:      { name: 'Барон Злато', role: 'Магнат', rarity: 'legendary', passive: '+5% к аренде, которую тебе платят', ult: 'Дивиденды', ultText: 'Получаешь 30 за каждое своё поле не в залоге (от 150 до 400)', mode: 'any' },
     demolisher: { name: 'Крушила', role: 'Сносчик', rarity: 'rare', passive: 'Аренду за поля с домами платишь на 20% меньше', ult: 'Снос', ultText: 'Сносишь 2 дома на любом поле соперника (отель становится домами)', mode: 'any', cell: 'foehouse', counters: 'builder' },
-    thunder:    { name: 'Громыч', role: 'Повелитель погоды', rarity: 'mythic', passive: 'Олимпиада на твоих полях ещё сильнее (×2,8), а чужие молнии на них не действуют', ult: 'Олимпиада / Молния', ultText: 'На своё поле — Олимпиада: аренда ×2,4. На поле соперника — Молния: аренда ×0,3. Действует 4 круга', mode: 'any', cell: 'mark', counters: 'baron' },
-    sleepy:     { name: 'Тётя Соня', role: 'Ловушечница', rarity: 'epic', passive: 'Кто попадёт в твой капкан, ещё и платит тебе 150', ult: 'Капкан / Кровать', ultText: 'Ставишь на клетку капкан (попавший пропускает 1 ход) или кровать (засыпает на 2 хода). До 3 ловушек', mode: 'any', cell: 'trap', counters: 'racer' },
+    thunder:    { name: 'Громыч', role: 'Повелитель погоды', rarity: 'mythic', passive: 'Гроза: кто встанет под твою молнию, получает −25 ХП. Твои Олимпиады сильнее (×2,8), чужие молнии на твоих полях не работают', ult: 'Олимпиада / Молния / Ураган', ultText: 'Своё поле — Олимпиада (аренда ×2,4), чужое — Молния (×0,3), на 5 кругов. Или Ураган: сдвинь соперника на 3 клетки. Заряжается на 30% быстрее', mode: 'any', cell: 'mark', counters: 'baron' },
+    sleepy:     { name: 'Тётя Соня', role: 'Ловушечница', rarity: 'epic', passive: 'Кто попадёт в твой капкан, ещё и платит тебе 200', ult: 'Капкан / Кровать', ultText: 'Ставишь на клетку капкан (попавший пропускает 1 ход) или кровать (засыпает на 2 хода). До 4 ловушек', mode: 'any', cell: 'trap', counters: 'racer' },
     sheriff:    { name: 'Шериф Кольт', role: 'Шериф', rarity: 'epic', passive: 'У тебя нельзя ничего украсть: суперспособность Шныря, «Грабёж», «Карманник» и нож не работают', ult: 'Облава', ultText: 'Выбранный соперник отправляется в тюрьму и теряет щит/иммунитет', mode: 'any', target: true, counters: 'thief' },
   };
   heroOf(p) { return this.rules.heroes !== false && p && Game.HEROES[p.hero] ? p.hero : null; }
@@ -587,7 +600,7 @@ class Game {
   ultK(p) { return 1 + 0.05 * (Math.min(7, Math.max(1, p.heroLv || 1)) - 1); }
   chargeUlt(p, L) {
     if (!this.heroOf(p) || p.bankrupt) return;
-    const add = Math.min(100, Math.round(L * 1.25));   // круг на 40 клеток = 50%, на 28 = 35%, на 80 = 100%
+    const add = Math.min(100, Math.round(L * 1.25 * (this.isHero(p, 'thunder') ? 1.3 : 1)));   // круг на 40 клеток = 50%, на 28 = 35%, на 80 = 100%
     const was = p.ult || 0;
     p.ult = Math.min(100, was + add);
     if (p.ult >= 100 && was < 100) this.say(`${p.name}: суперспособность «${Game.HEROES[p.hero].ult}» готова!`);
@@ -627,13 +640,15 @@ class Game {
       }
       case 'lawyer': {
         if (p.immune) this.fail('Иммунитет уже действует');
-        p.immune = true; fire('следующую аренду или налог не платит'); break;
+        const fee = Math.round(80 * k);
+        p.immune = true; fire(`получает иммунитет и гонорар ${this.money(fee)}`);
+        p.money += fee; this.logTransfer({ from: null, to: p.id, amount: fee, reason: 'гонорар адвоката' }); break;
       }
       case 'thief': {
         const rich = this.alive().filter(q => q !== p && !this.sameTeam(p, q)).sort((x, y) => y.money - x.money)[0];
         if (!rich || rich.money <= 0) this.fail('Не у кого забирать');
         if (this.isHero(rich, 'sheriff')) { fire(`лезет в карман к ${rich.name}, но шериф ловит за руку! Штраф ${this.money(100)}`, rich.id); this.pay(p, rich, 100, 'пойман шерифом'); break; }
-        const v = Math.round(Math.min(300 * k, Math.max(80, rich.money * 0.08 * k)));
+        const v = Math.round(Math.min(350 * k, Math.max(100, rich.money * 0.1 * k)));
         fire(`вытаскивает ${m(v)} у ${rich.name}`, rich.id);
         this.pay(rich, p, v, 'суперспособность «Ловкие руки»'); break;
       }
@@ -682,16 +697,31 @@ class Game {
         tgt.immune = false; this.sendToJail(tgt); break;
       }
       case 'thunder': {
+        if (a.target) {
+          // УРАГАН: ветер сдвигает фишку соперника на 3 клетки вперёд или назад (без эффектов клетки, кроме тучи)
+          const tgt = this.player(a.target);
+          if (!tgt || tgt.bankrupt || tgt === p || this.sameTeam(p, tgt)) this.fail('Выбери соперника');
+          if (tgt.jail) this.fail('Он в тюрьме — ветер туда не задувает');
+          const d = Number(a.dir) < 0 ? -3 : 3;
+          const [r, k] = this.rk(tgt), ring = this.rings[r];
+          const to = ring[((k + d) % ring.length + ring.length) % ring.length];
+          fire(`Ураган уносит ${tgt.name} на ${this.cells[to].name}`, tgt.id);
+          this.trail(tgt, to, 'j');
+          tgt.pos = to;
+          this.stormHit(tgt, to);
+          this.lastUlt.cell = to; this.lastUlt.wind = true;
+          break;
+        }
         const ci = Math.floor(Number(a.cell));
         const o = this.own[ci], c = this.cells[ci];
         if (!o || !c) this.fail('Выбери чьё-то поле');
-        const rounds = 4, until = (this.turnSeq || 0) + rounds * this.alive().length;
+        const rounds = 5, until = (this.turnSeq || 0) + rounds * this.alive().length;
         if (o.owner === p.id || this.sameTeam(p, this.player(o.owner))) {
-          this.marks[ci] = { kind: 'olympic', until };
-          fire(`устраивает Олимпиаду на ${c.name}: аренда ×2,4 на 4 круга`);
+          this.marks[ci] = { kind: 'olympic', until, owner: p.id };
+          fire(`устраивает Олимпиаду на ${c.name}: аренда ×2,4 на 5 кругов`);
         } else {
-          this.marks[ci] = { kind: 'storm', until };
-          fire(`бьёт молнией по ${c.name}: аренда ×0,3 на 4 круга`, o.owner);
+          this.marks[ci] = { kind: 'storm', until, owner: p.id };
+          fire(`бьёт молнией по ${c.name}: аренда ×0,3 на 5 кругов`);
         }
         this.lastUlt.cell = ci; break;
       }
@@ -702,7 +732,7 @@ class Game {
         if (this.players.some(q => !q.bankrupt && q.pos === ci)) this.fail('На клетке кто-то стоит');
         const kind = a.kind === 'bed' ? 'bed' : 'trap';
         const mine = Object.keys(this.traps).filter(k => this.traps[k].owner === p.id);
-        if (mine.length >= 3) delete this.traps[mine[0]];
+        if (mine.length >= 4) delete this.traps[mine[0]];
         this.traps[ci] = { kind, owner: p.id };
         fire(`ставит ${kind === 'bed' ? 'кровать' : 'капкан'} на ${c.name}`);
         this.lastUlt.cell = ci; this.lastUlt.kind = kind; break;
@@ -718,7 +748,7 @@ class Game {
 
   // ---------- БОИ: персонаж атакует через свою фишку (катализатор) ----------
   // ХП зависит от персонажа и уровня, урон и радиус — от фишки; уровень даёт +5% к урону и +10 ХП
-  static HERO_HP = { banker: 105, builder: 135, racer: 105, lawyer: 110, thief: 95, auctioneer: 120, magician: 105, baron: 100, demolisher: 125, sheriff: 90, thunder: 105, sleepy: 120 };
+  static HERO_HP = { banker: 105, builder: 135, racer: 105, lawyer: 110, thief: 95, auctioneer: 120, magician: 110, baron: 100, demolisher: 120, sheriff: 95, thunder: 115, sleepy: 120 };
   // У каждого персонажа своё оружие: дистанция от min до range клеток. Стреляет он через свою фишку.
   static WEAPONS = {
     coins:  { hero: 'banker',     name: 'Монетомёт',      min: 0, range: 2,  dmg: 62, kind: 'spread', text: 'Дробь из монет в упор: 0–2 клетки, очень больно' },
@@ -726,12 +756,12 @@ class Game {
     nitro:  { hero: 'racer',      name: 'Нитро-таран',    min: 1, range: 6,  dmg: 46, kind: 'dash',   text: 'Фишка таранит цель на скорости: 1–6 клеток' },
     summon: { hero: 'lawyer',     name: 'Повестка',       min: 2, range: 6,  dmg: 38, slow: true, kind: 'paper', text: '2–6 клеток. Цель вызвана в суд: следующий ход на 2 клетки короче' },
     knife:  { hero: 'thief',      name: 'Нож-бумеранг',   min: 0, range: 3,  dmg: 50, steal: 30, kind: 'knife', text: '0–3 клетки, заодно вытаскивает 30 монет' },
-    gavel:  { hero: 'auctioneer', name: 'Удар молотком',  min: 0, range: 1,  dmg: 77, kind: 'slam',   text: 'Только по соседу (0–1 клетка), но сильнее всех' },
+    gavel:  { hero: 'auctioneer', name: 'Удар молотком',  min: 0, range: 1,  dmg: 70, kind: 'slam',   text: 'Только по соседу (0–1 клетка), но сильнее всех' },
     bolt:   { hero: 'magician',   name: 'Цепная молния',  min: 2, range: 7,  dmg: 48, chain: true, kind: 'bolt', text: '2–7 клеток. Перескакивает на соперника рядом с целью (половина урона)' },
     safe:   { hero: 'baron',      name: 'Сейф с неба',    min: 3, range: 8,  dmg: 42, area: true, kind: 'mortar', text: 'Мортира: 3–8 клеток, бьёт всех на клетке цели и по соседству. Вблизи не стреляет' },
     wreck:  { hero: 'demolisher', name: 'Шар-баба',       min: 0, range: 2,  dmg: 64, kind: 'swing',  text: 'Тяжёлый шар на цепи: 0–2 клетки' },
-    rifle:  { hero: 'sheriff',    name: 'Винтовка',       min: 4, range: 12, dmg: 48, kind: 'snipe',  text: 'Снайпер: 4–12 клеток. Вблизи стрелять не может' },
-    hail:   { hero: 'thunder',    name: 'Град',           min: 2, range: 6,  dmg: 50, area: true, kind: 'hail', text: '2–6 клеток. Ледяной град бьёт цель и всех рядом с ней' },
+    rifle:  { hero: 'sheriff',    name: 'Винтовка',       min: 4, range: 12, dmg: 50, kind: 'snipe',  text: 'Снайпер: 4–12 клеток. Вблизи стрелять не может' },
+    hail:   { hero: 'thunder',    name: 'Град',           min: 2, range: 6,  dmg: 50, area: true, kind: 'hail', text: '2–6 клеток. Град бьёт цель и всех рядом. Под твоей молнией урон ×2' },
     pillow: { hero: 'sleepy',     name: 'Сонная подушка', min: 0, range: 3,  dmg: 46, slow: true, kind: 'pillow', text: '0–3 клетки. Цель сонная: следующий ход на 2 клетки короче' },
     shot:   { hero: '',           name: 'Выстрел',        min: 0, range: 4,  dmg: 41, kind: 'ball',   text: 'Обычный выстрел' },
   };
@@ -781,7 +811,9 @@ class Game {
     }
     const base = this.atkDmg(p), hits = [], kos = [];
     for (const { v, k } of victims) {
-      const dmg = Math.round(base * k);
+      let dmg = Math.round(base * k);
+      const vm = this.marks[v.pos];
+      if (this.isHero(p, 'thunder') && vm && vm.kind === 'storm' && vm.owner === p.id) { dmg *= 2; this.say(`Удар с тучи по ${v.name}: урон ×2`); }
       if (v.immune) { v.immune = false; hits.push({ id: v.id, dmg: 0, blocked: true }); this.say(`${v.name}: щит — атака отбита`); continue; }
       v.hp = Math.max(0, (v.hp ?? this.maxHp(v)) - dmg);
       hits.push({ id: v.id, dmg });
@@ -2053,6 +2085,7 @@ class Game {
       lastUlt: this.lastUlt || null,
       lastAttack: this.lastAttack || null,
       lastTrap: this.lastTrap || null,
+      lastZap: this.lastZap || null,
       marks: this.marks || {},
       traps: Object.fromEntries(Object.entries(this.traps || {}).map(([k, t]) => [k, { kind: t.kind, owner: t.owner }])),
       weapons: Game.WEAPONS,
