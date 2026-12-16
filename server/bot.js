@@ -69,7 +69,8 @@ function botAction(g, pid) {
     const au = g.auction;
     if (au.bidder === pid || au.passed.includes(pid)) return null;
     const c = g.cells[au.cell];
-    const next = au.bid + g.rules.auctionMinStep;
+    if ((au.blocked || []).includes(pid)) return null;
+    const next = au.bid + Math.max(g.rules.auctionMinStep, (au.minStep || {})[pid] || 0);
     const limit = Math.min(c.price * (L.bidMul - 0.2 + g.rng() * 0.5), p.money - 100);
     if (next <= limit) return { type: 'bid', amount: next };
     return { type: 'pass' };
@@ -78,6 +79,14 @@ function botAction(g, pid) {
   if (g.cur().id !== pid) return null;
 
   { const u = botUlt(g, p); if (u) return u; }
+  // бой: бьём, если кто-то в радиусе (особенно если можно добить)
+  if (g.combatOn() && ['roll', 'done'].includes(g.phase) && !p.jail && p.attackTurn !== g.turnSeq) {
+    const ts = g.targetsOf(p).map(id => g.player(id));
+    if (ts.length) {
+      ts.sort((a, b) => (a.hp ?? 100) - (b.hp ?? 100));
+      return { type: 'attack', target: ts[0].id };
+    }
+  }
   switch (g.phase) {
     case 'roll':
       if (p.jail && p.jailCards) return { type: 'jail_card' };

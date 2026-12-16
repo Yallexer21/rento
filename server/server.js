@@ -31,6 +31,7 @@ const FEATURES = [
   { key: 'noRentWhileInJail', name: 'Нет аренды, пока хозяин в тюрьме' },
   { key: 'teams', name: 'Командная игра (2 команды)' },
   { key: 'heroes', name: 'Персонажи (выкл. — как раньше)' },
+  { key: 'combat', name: 'Бои: атаки и ХП' },
   { key: 'multiDice', name: 'Несколько кубиков (1–3 на выбор)' },
   { key: 'speedDie', name: 'Скоростной кубик' },
   { key: 'preOwned', name: 'Купленные земли (2 поля на старте)' },
@@ -146,7 +147,7 @@ function newCode() {
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
-const STATIC_KEYS = ['board', 'stratInfo', 'heroInfo', 'roles', 'rules'];
+const STATIC_KEYS = ['board', 'stratInfo', 'heroInfo', 'weapons', 'roles', 'rules'];
 function broadcast(room) {
   room.lastActive = Date.now();
   if (room.game.phase === 'finished' && !room.rewarded) awardRoom(room);
@@ -186,6 +187,9 @@ function botDelay(room) {
   const uid = g.lastUlt && g.lastUlt.id;   // заставка ульты + эффект на поле
   if (room.lastUltId !== undefined && uid !== room.lastUltId) d += 2600;
   room.lastUltId = uid;
+  const aid = g.lastAttack && g.lastAttack.id;   // выстрел летит и попадает
+  if (room.lastAtkId !== undefined && aid !== room.lastAtkId) d += 1600;
+  room.lastAtkId = aid;
   const rid = g.lastRoulette && g.lastRoulette.id;
   if (room.lastRouletteId !== undefined && rid !== room.lastRouletteId) d += 3500; // барабан крутится по физике
   room.lastRouletteId = rid;

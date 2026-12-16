@@ -64,6 +64,7 @@
   "teams": false,
   "roles": false,
   "heroes": true,
+  "combat": true,
   "multiDice": false,
   "speedDie": false,
   "winCapital": 0,
