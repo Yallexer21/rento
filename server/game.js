@@ -459,7 +459,9 @@ class Game {
     this.say(`${p.name} → ${c.name}`);
     this.stormHit(p, i);
     const tr = this.traps[i];
-    if (tr && !tr.victim && tr.owner !== p.id && !this.sameTeam(p, this.player(tr.owner))) {
+    // на длинной станции (клетка на двух этажах) ловушка стоит на одной половине — ловит только с того этажа
+    const sameSide = !tr || tr.ring == null || (this.ringsOf[i] || []).length < 2 || this.rk(p)[0] === tr.ring;
+    if (tr && sameSide && !tr.victim && tr.owner !== p.id && !this.sameTeam(p, this.player(tr.owner))) {
       const own = this.player(tr.owner);
       if (p.immune) { p.immune = false; delete this.traps[i]; this.say(`${p.name}: щит — ловушка не сработала`); }
       else if (tr.kind === 'bed') {
@@ -471,6 +473,7 @@ class Game {
         if (own && !own.bankrupt) this.pay(p, own, 200, 'капкан');
       }
       this.lastTrap = { id: (this.lastTrap ? this.lastTrap.id : 0) + 1, pid: p.id, kind: tr.kind, cell: i };
+      if (tr.victim === p.id) viaPortal = true;   // попался — никуда не переезжает (ни переход, ни станция на другой этаж)
     }
     switch (c.type) {
       case 'portal':
@@ -735,7 +738,9 @@ class Game {
         const kind = a.kind === 'bed' ? 'bed' : 'trap';
         const mine = Object.keys(this.traps).filter(k => this.traps[k].owner === p.id);
         if (mine.length >= 4) delete this.traps[mine[0]];
-        this.traps[ci] = { kind, owner: p.id };
+        const rs = (this.ringsOf[ci] || []).map(x => x[0]);
+        const ring = rs.length > 1 ? (rs.includes(Number(a.ring)) ? Number(a.ring) : rs[0]) : null;
+        this.traps[ci] = { kind, owner: p.id, ring };
         fire(`ставит ${kind === 'bed' ? 'кровать' : 'капкан'} на ${c.name}`);
         this.lastUlt.cell = ci; this.lastUlt.kind = kind; break;
       }
@@ -2104,7 +2109,7 @@ class Game {
       lastTrap: this.lastTrap || null,
       lastZap: this.lastZap || null,
       marks: this.marks || {},
-      traps: Object.fromEntries(Object.entries(this.traps || {}).map(([k, t]) => [k, { kind: t.kind, owner: t.owner, victim: t.victim || null }])),
+      traps: Object.fromEntries(Object.entries(this.traps || {}).map(([k, t]) => [k, { kind: t.kind, owner: t.owner, victim: t.victim || null, ring: t.ring ?? null }])),
       weapons: Game.WEAPONS,
       heroInfo: Game.HEROES,
       stratInfo: Game.STRAT,

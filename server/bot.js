@@ -40,7 +40,7 @@ function botUlt(g, p) {
       for (const d of [7, 6, 8, 5, 9]) {
         const ci = ring[(k + d) % ring.length], c = g.cells[ci];
         if (['start', 'jail', 'gotojail'].includes(c.type) || g.traps[ci] || g.players.some(q => !q.bankrupt && q.pos === ci)) continue;
-        return { type: 'ult', cell: ci, kind: g.rng() < 0.4 ? 'bed' : 'trap' };
+        return { type: 'ult', cell: ci, ring: r, kind: g.rng() < 0.4 ? 'bed' : 'trap' };
       }
       return null;
     }
