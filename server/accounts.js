@@ -191,7 +191,7 @@ function reward(acc, place, botsOnly, won, factor = 1) {
   if (won) {
     acc.stats.wins = (acc.stats.wins || 0) + 1;
     const G = CASES.gems || {};
-    if (factor > 0) acc.gems = (acc.gems || 0) + (botsOnly ? (G.winBots || 1) : (G.win || 2));
+    if (factor > 0) acc.gems = (acc.gems || 0) + (botsOnly ? (G.winBots ?? 0) : (G.win ?? 1));
   }
   save(acc);
   return c;
@@ -371,6 +371,7 @@ function shopView(acc) {
   return { showcase: showcase(), buy: G.buy || {}, sell: G.sell || {}, coinsPerGem: G.coinsPerGem || 60, gems: acc.gems || 0, coins: acc.coins };
 }
 function shopBuy(acc, item, cur) {
+  if (cur === 'gems') throw new Error('За гемы пока ничего не продаётся');
   if (!isSellable(item)) throw new Error('Этот предмет не продаётся');
   if (owns(acc, item)) throw new Error('Этот предмет у тебя уже есть');
   const G = CASES.gems || {};
@@ -390,6 +391,7 @@ function shopBuy(acc, item, cur) {
 }
 // Сдать ненужный предмет — получить гемы (надетый сдать нельзя)
 function shopSell(acc, item) {
+  throw new Error('Сдавать предметы пока нельзя');
   if (!isSellable(item) || !(acc.inv && acc.inv[item] > 0)) throw new Error('Такого предмета нет');
   const [slot, val] = item.split(':');
   if (acc.equip && acc.equip[slot] === val) throw new Error('Сначала сними этот предмет');
@@ -401,6 +403,7 @@ function shopSell(acc, item) {
 }
 // Обмен: гемы → монеты
 function shopExchange(acc, n) {
+  throw new Error('Обмен гемов пока недоступен');
   n = Math.floor(Number(n) || 0);
   if (n < 1) throw new Error('Сколько гемов обменять?');
   if ((acc.gems || 0) < n) throw new Error('Не хватает гемов');
