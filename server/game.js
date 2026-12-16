@@ -236,7 +236,7 @@ class Game {
       for (let k = 0; k < Math.max(A.length, B.length); k++) { if (A[k] !== undefined) order.push(A[k]); if (B[k] !== undefined) order.push(B[k]); }
     }
     this.players = order.map(i => this.players[i]);
-    for (const p of this.players) { p.money = this.rules.startMoney; p.hand = []; p.ult = 0; p.loan = null; p.immune = false; if (this.rules.strategyCards !== false) for (let k = 0; k < Game.HAND_START; k++) this.dealCard(p); }
+    for (const p of this.players) { p.money = this.rules.startMoney; p.hand = []; p.ult = 0; p.loan = null; p.immune = false; if (this.rules.strategyCards !== false) for (let k = 0; k < this.handStart(); k++) this.dealCard(p); }
     this.turnSeq = 1;
     // Режим «Быстрая»: случайные поля на старте
     const nRand = this.rules.randomStartProperties || 0;
@@ -667,9 +667,12 @@ class Game {
   };
   static HAND_START = 2;
   static HAND_MAX = 2;
+  // с персонажами — 2 карты в руке; «как раньше» (без персонажей) — 4 на старте, до 5
+  handStart() { return this.rules.heroes !== false ? Game.HAND_START : 4; }
+  handMax() { return this.rules.heroes !== false ? Game.HAND_MAX : 5; }
   dealCard(p) {
     p.hand = p.hand || [];
-    if (p.hand.length >= Game.HAND_MAX) return null;
+    if (p.hand.length >= this.handMax()) return null;
     const kinds = Object.keys(Game.STRAT).filter(k => !p.hand.includes(k) && (k !== 'parking' || this.cells.some(c => c.type === 'parking')) && (k !== 'wheel' || this.rules.wheelEnabled !== false));
     if (!kinds.length) return null;
     const kd = kinds[Math.floor(this.rng() * kinds.length)];
@@ -1270,7 +1273,7 @@ class Game {
             if (!th.length) { this.stratUse(p, kind, `у ${tgt.name} нет карт — карманник ушёл ни с чем`); break; }
             const k2 = th.splice(Math.floor(this.rng() * th.length), 1)[0];
             p.hand = p.hand || [];
-            if (p.hand.length < Game.HAND_MAX) p.hand.push(k2);
+            if (p.hand.length < this.handMax()) p.hand.push(k2);
             this.stratUse(p, kind, `вытаскивает карту у ${tgt.name}`);
             break;
           }

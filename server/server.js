@@ -30,7 +30,7 @@ const FEATURES = [
   { key: 'threeDoublesToJail', name: 'Три дубля — в тюрьму' },
   { key: 'noRentWhileInJail', name: 'Нет аренды, пока хозяин в тюрьме' },
   { key: 'teams', name: 'Командная игра (2 команды)' },
-  { key: 'roles', name: 'Роли (Скряга, Строитель...)' },
+  { key: 'heroes', name: 'Персонажи (выкл. — как раньше)' },
   { key: 'multiDice', name: 'Несколько кубиков (1–3 на выбор)' },
   { key: 'speedDie', name: 'Скоростной кубик' },
   { key: 'preOwned', name: 'Купленные земли (2 поля на старте)' },
@@ -119,6 +119,7 @@ function buildConfig(room) {
   const map = room.maps[s.map];
   const rules = { ...modeRules(room.modes, s.mode), ...(map.rules || {}) };
   for (const x of FEATURES) if (x.key in s.features) rules[x.key] = !!s.features[x.key];
+  rules.roles = false;   // старые роли заменены персонажами
   rules.randomStartProperties = s.features.preOwned ? (rules.randomStartProperties || 2) : 0;
   rules.turnSeconds = s.turnSeconds;
   if (s.startMoney > 0) rules.startMoney = s.startMoney;
@@ -288,7 +289,35 @@ function awardRoom(room) {
 // а игра раз в пару секунд спрашивает «готово?» по своему коду state
 const googlePending = new Map();   // state -> { tok, at }
 const PUBLIC_URL = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://rento-eu.onrender.com';   // Render сам сообщает адрес сервиса
-const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins', 'heroes', 'hero_select', 'hero_buy', 'hero_upgrade']);
+const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins', 'heroes', 'hero_select', 'hero_buy', 'hero_upgrade', 'rooms', 'friends', 'friend_add', 'friend_accept', 'friend_decline', 'friend_remove', 'invite']);
+// все соединения игрока с этим ником (может быть несколько устройств)
+function socketsOf(nick) {
+  const k = accounts.key(nick), out = [];
+  for (const c of wss.clients) if (c.acc && accounts.key(c.acc.nick) === k && c.readyState === 1) out.push(c);
+  return out;
+}
+// Список друзей: кто в сети, где он (меню / лобби / в игре), его персонаж и трофеи
+async function friendsView(acc) {
+  accounts.fr(acc);
+  const list = [];
+  for (const n of acc.friends) {
+    const ss = socketsOf(n);
+    const fa = (ss[0] && ss[0].acc) || await accounts.getAcc(n).catch(() => null);
+    let status = 'offline', code = null;
+    if (ss.length) {
+      status = 'menu';
+      for (const c of ss) {
+        const r = c.code && rooms.get(c.code);
+        if (r && r.game.player(c.pid)) { status = r.game.phase === 'lobby' ? 'lobby' : 'game'; code = r.code; }
+      }
+    }
+    list.push({ nick: fa ? fa.nick : n, online: ss.length > 0, status, code,
+      hero: fa ? accounts.selHero(fa) : 'banker', trophies: fa ? accounts.trophies(fa) : 0 });
+  }
+  const order = { lobby: 0, menu: 1, game: 2, offline: 3 };
+  list.sort((a, b) => order[a.status] - order[b.status] || b.trophies - a.trophies);
+  return { t: 'friends', list, requests: acc.freq.slice() };
+}
 async function handleAccount(ws, msg) {
   const curRoom = () => (ws.code ? rooms.get(ws.code) : null);
   let room = curRoom();
@@ -400,6 +429,64 @@ async function handleAccount(ws, msg) {
       try { accounts.equip(ws.acc, String(msg.slot || ''), String(msg.value || '')); } catch (e) { throw new GameError(e.message); }
       sendAccount(ws);
       if (room) { applyEquip(room, ws); broadcast(room); }
+      break;
+    }
+    case 'friends': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      send(ws, await friendsView(ws.acc));
+      break;
+    }
+    case 'friend_add': case 'friend_accept': case 'friend_decline': case 'friend_remove': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      const nick = String(msg.nick || '').trim();
+      let r = null;
+      try {
+        if (msg.t === 'friend_add') r = await accounts.friendAdd(ws.acc, nick);
+        else if (msg.t === 'friend_accept') r = await accounts.friendAccept(ws.acc, nick);
+        else if (msg.t === 'friend_decline') accounts.friendDecline(ws.acc, nick);
+        else await accounts.friendRemove(ws.acc, nick);
+      } catch (e) { throw new GameError(e.message); }
+      send(ws, Object.assign(await friendsView(ws.acc), { note: r && r.sent ? `Заявка отправлена: ${r.nick}` : (r && r.accepted ? `${r.nick} теперь твой друг!` : '') }));
+      // второй игрок онлайн — сразу обновляем ему список / показываем заявку
+      const other = r ? r.nick : nick;
+      for (const o of socketsOf(other)) {
+        if (r && r.sent) send(o, { t: 'friend_req', from: ws.acc.nick });
+        send(o, await friendsView(o.acc));
+      }
+      break;
+    }
+    case 'invite': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      if (!room) throw new GameError('Сначала создай комнату');
+      if (room.game.phase !== 'lobby') throw new GameError('Игра уже идёт');
+      const nick = String(msg.nick || '');
+      accounts.fr(ws.acc);
+      if (!ws.acc.friends.some(n => accounts.key(n) === accounts.key(nick))) throw new GameError('Звать можно только друзей');
+      const targets = socketsOf(nick);
+      if (!targets.length) throw new GameError(`${nick} сейчас не в сети`);
+      const map = room.maps[room.settings.map] || {};
+      const me = room.game.player(ws.pid);
+      for (const o of targets) send(o, { t: 'invite', from: ws.acc.nick, hero: me ? me.hero : 'banker', code: room.code, map: map.name || '', n: room.game.players.length });
+      send(ws, { t: 'invite_sent', nick });
+      break;
+    }
+    case 'rooms': {
+      // открытые комнаты: ждут игроков в лобби, есть живой создатель и свободные места
+      const list = [];
+      for (const r of rooms.values()) {
+        const g = r.game;
+        if (g.phase !== 'lobby') continue;
+        const humans = [...r.sockets].filter(s => s.pid && g.player(s.pid) && !g.player(s.pid).bot);
+        if (!humans.length) continue;
+        const max = g.rules.maxPlayers || 8;
+        if (g.players.length >= max) continue;
+        const host = g.player(g.hostId);
+        const map = r.maps[r.settings.map] || {}, mode = (r.modes || {})[r.settings.mode] || {};
+        list.push({ code: r.code, host: host ? host.name : '?', hostHero: host ? g.heroOf(host) || host.hero : 'banker', n: g.players.length, max,
+          bots: g.players.filter(p => p.bot).length, map: map.name || '', mode: mode.name || '', heroes: g.rules.heroes !== false, at: r.lastActive || 0 });
+      }
+      list.sort((a, b) => b.at - a.at);
+      send(ws, { t: 'rooms', list: list.slice(0, 30) });
       break;
     }
     case 'heroes': {

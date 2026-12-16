@@ -414,16 +414,16 @@ function shopExchange(acc, n) {
 }
 
 // ---------- ПЕРСОНАЖИ, ПРОКАЧКА И ТРОФЕИ ----------
-// На старте у всех только Монетыч. Остальных открывают на «Пути трофеев» или покупают за монеты.
+// На старте у всех только Монетыч. Остальных можно получить ТОЛЬКО за гемы (редкая валюта).
 const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'thief', 'auctioneer', 'magician', 'baron'];
-const HERO_PRICE = { builder: 400, racer: 700, lawyer: 700, thief: 1200, auctioneer: 1200, magician: 2000, baron: 3200 };
+const HERO_GEMS = { builder: 3, racer: 6, lawyer: 6, thief: 10, auctioneer: 10, magician: 18, baron: 30 };   // цена в гемах
 const LV_COST = [0, 0, 80, 150, 250, 400, 600, 900];   // цена перехода на уровень 2..7
-// Путь трофеев: на отметке — персонаж или монеты
+// Путь трофеев: монеты и гемы (персонажей здесь нет — их покупают только за гемы)
 const ROAD = [
-  { at: 10, coins: 50 }, { at: 30, hero: 'builder' }, { at: 60, coins: 80 }, { at: 100, hero: 'racer' },
-  { at: 150, coins: 120 }, { at: 220, hero: 'lawyer' }, { at: 300, coins: 150 }, { at: 400, hero: 'thief' },
-  { at: 500, coins: 200 }, { at: 620, hero: 'auctioneer' }, { at: 750, coins: 250 }, { at: 900, hero: 'magician' },
-  { at: 1100, coins: 300 }, { at: 1300, gems: 1 }, { at: 1500, hero: 'baron' }, { at: 1800, coins: 400 }, { at: 2200, gems: 2 },
+  { at: 10, coins: 50 }, { at: 30, gems: 1 }, { at: 60, coins: 80 }, { at: 100, gems: 1 },
+  { at: 150, coins: 120 }, { at: 220, gems: 1 }, { at: 300, coins: 150 }, { at: 400, gems: 2 },
+  { at: 500, coins: 200 }, { at: 620, gems: 2 }, { at: 750, coins: 250 }, { at: 900, gems: 2 },
+  { at: 1100, coins: 300 }, { at: 1300, gems: 3 }, { at: 1500, coins: 400 }, { at: 1800, gems: 3 }, { at: 2200, gems: 5 },
 ];
 function heroesOf(acc) {
   if (!acc.heroes) acc.heroes = {};
@@ -438,10 +438,11 @@ function heroSelect(acc, h) {
 }
 function heroBuy(acc, h) {
   const H = heroesOf(acc);
-  if (!HERO_PRICE[h]) throw new Error('Нет такого персонажа');
+  if (!HERO_GEMS[h]) throw new Error('Нет такого персонажа');
   if (H[h]) throw new Error('Уже открыт');
-  if (acc.coins < HERO_PRICE[h]) throw new Error(`Не хватает монет: нужно ${HERO_PRICE[h]}`);
-  acc.coins -= HERO_PRICE[h]; H[h] = { lv: 1, tr: 0 }; acc.equip.hero = h; save(acc);
+  const g = acc.gems || 0;
+  if (g < HERO_GEMS[h]) throw new Error(`Не хватает гемов: нужно ${HERO_GEMS[h]}, у тебя ${g}`);
+  acc.gems = g - HERO_GEMS[h]; H[h] = { lv: 1, tr: 0 }; acc.equip.hero = h; save(acc);
 }
 function heroUpgrade(acc, h) {
   const x = heroesOf(acc)[h];
@@ -468,7 +469,6 @@ function addTrophies(acc, hero, delta) {
   for (const r of ROAD) {
     if (after >= r.at && !acc.road[r.at]) {
       acc.road[r.at] = true;
-      if (r.hero) { if (!H[r.hero]) { H[r.hero] = { lv: 1, tr: 0 }; got.push({ name: 'Новый персонаж!', hero: r.hero }); } else { acc.coins += 150; got.push({ name: 'Путь трофеев', coins: 150 }); } }
       if (r.coins) { acc.coins += r.coins; got.push({ name: `Путь трофеев: ${r.at}`, coins: r.coins }); }
       if (r.gems) { acc.gems = (acc.gems || 0) + r.gems; got.push({ name: `Путь трофеев: ${r.at}`, gems: r.gems }); }
     }
@@ -478,8 +478,48 @@ function addTrophies(acc, hero, delta) {
 }
 function heroesView(acc) {
   const H = heroesOf(acc);
-  return { list: HERO_LIST.map(h => ({ id: h, owned: !!H[h], lv: H[h] ? H[h].lv : 0, tr: H[h] ? H[h].tr : 0, price: HERO_PRICE[h] || 0, road: (ROAD.find(r => r.hero === h) || {}).at || 0 })),
+  return { list: HERO_LIST.map(h => ({ id: h, owned: !!H[h], lv: H[h] ? H[h].lv : 0, tr: H[h] ? H[h].tr : 0, gems: HERO_GEMS[h] || 0 })),
     sel: selHero(acc), trophies: trophies(acc), lvCost: LV_COST, road: ROAD.map(r => ({ ...r, got: !!(acc.road || {})[r.at] })) };
 }
-module.exports = { HERO_LIST, heroesOf, trophies, selHero, heroSelect, heroBuy, heroUpgrade, trophyDelta, addTrophies, heroesView, showcase, shopView, shopBuy, shopSell, shopExchange, farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
+
+// ---------- ДРУЗЬЯ ----------
+function fr(acc) { acc.friends = acc.friends || []; acc.freq = acc.freq || []; return acc; }
+const same = (a, b) => key(a) === key(b);
+async function friendAdd(acc, nick) {
+  nick = String(nick || '').trim();
+  if (!nick) throw new Error('Напиши ник друга');
+  const t = await getAcc(nick);
+  if (!t) throw new Error(`Игрок «${nick}» не найден`);
+  if (same(t.nick, acc.nick)) throw new Error('Это ты :)');
+  fr(acc); fr(t);
+  if (acc.friends.some(n => same(n, t.nick))) throw new Error('Вы уже друзья');
+  if (acc.freq.some(n => same(n, t.nick))) return friendAccept(acc, t.nick);   // он уже звал — сразу дружим
+  if (!t.freq.some(n => same(n, acc.nick))) t.freq.push(acc.nick);
+  t.freq = t.freq.slice(-50);
+  save(t);
+  return { sent: true, nick: t.nick };
+}
+async function friendAccept(acc, nick) {
+  fr(acc);
+  const i = acc.freq.findIndex(n => same(n, nick));
+  if (i < 0) throw new Error('Заявки нет');
+  const n = acc.freq.splice(i, 1)[0];
+  const t = await getAcc(n);
+  if (!t) { save(acc); throw new Error('Игрок не найден'); }
+  fr(t);
+  if (!acc.friends.some(x => same(x, t.nick))) acc.friends.push(t.nick);
+  if (!t.friends.some(x => same(x, acc.nick))) t.friends.push(acc.nick);
+  t.freq = t.freq.filter(x => !same(x, acc.nick));
+  save(acc); save(t);
+  return { accepted: true, nick: t.nick };
+}
+function friendDecline(acc, nick) { fr(acc); acc.freq = acc.freq.filter(x => !same(x, nick)); save(acc); }
+async function friendRemove(acc, nick) {
+  fr(acc);
+  acc.friends = acc.friends.filter(x => !same(x, nick));
+  save(acc);
+  const t = await getAcc(nick);
+  if (t) { fr(t); t.friends = t.friends.filter(x => !same(x, acc.nick)); save(t); }
+}
+module.exports = { fr, friendAdd, friendAccept, friendDecline, friendRemove, getAcc, key, HERO_LIST, heroesOf, trophies, selHero, heroSelect, heroBuy, heroUpgrade, trophyDelta, addTrophies, heroesView, showcase, shopView, shopBuy, shopSell, shopExchange, farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
   usingCloud: () => !!SB_URL, verifyGoogleToken, googleLogin, SB_URL };

@@ -63,6 +63,7 @@
   "_maxRounds": "0 = без лимита. Иначе после N кругов побеждает самый богатый.",
   "teams": false,
   "roles": false,
+  "heroes": true,
   "multiDice": false,
   "speedDie": false,
   "winCapital": 0,
