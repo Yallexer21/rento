@@ -124,10 +124,12 @@ function botAction(g, pid) {
   if (g.canAttackNow(p)) {
     const ts = g.targetsOf(p).map(id => g.player(id));
     if (ts.length) {
-      ts.sort((a, b) => (a.hp ?? 100) - (b.hp ?? 100));
+      // добить можно — добиваем; иначе бьём лидера по деньгам и не каждый ход (не «гнобим» одного)
       const dmg = g.atkDmg(p);
-      const kill = (ts[0].hp ?? 100) <= dmg && !ts[0].immune;
-      if (kill || g.rng() < 0.4) return { type: 'attack', target: ts[0].id };
+      const killable = ts.filter(q => (q.hp ?? 100) <= dmg && !q.immune);
+      if (killable.length) return { type: 'attack', target: killable.sort((a, b) => b.money - a.money)[0].id };
+      const lead = ts.sort((a, b) => b.money - a.money)[0];
+      if (g.rng() < 0.3) return { type: 'attack', target: lead.id };
     }
   }
   switch (g.phase) {

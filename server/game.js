@@ -789,8 +789,10 @@ class Game {
   targetsOf(p) {
     if (!this.combatOn() || p.bankrupt) return [];
     const w = Game.WEAPONS[this.weaponOf(p)];
-    return this.alive().filter(q => q !== p && !this.sameTeam(p, q)).filter(q => { const d = this.cellDist(p, q); return d >= (w.min || 0) && d <= w.range; }).map(q => q.id);
+    return this.alive().filter(q => q !== p && !this.sameTeam(p, q) && !this.guarded(q)).filter(q => { const d = this.cellDist(p, q); return d >= (w.min || 0) && d <= w.range; }).map(q => q.id);
   }
+  // после нокаута игрок под защитой ~2 круга: его нельзя атаковать (не дают «гнобить» одного)
+  guarded(q) { return (q.guardUntil || 0) > (this.turnSeq || 0); }
   attack(p, tid) {
     if (!this.combatOn()) this.fail('Бои выключены');
     if (p.jail) this.fail('Из тюрьмы атаковать нельзя');
@@ -806,9 +808,9 @@ class Game {
     p.attackTurn = this.turnSeq;
     const foes = this.alive().filter(q => q !== p && !this.sameTeam(p, q));
     let victims = [{ v: t, k: 1 }];
-    if (w.area) victims = foes.filter(q => this.cellDist(q, t) <= 1).map(q => ({ v: q, k: q === t ? 1 : 0.5 }));
+    if (w.area) victims = foes.filter(q => this.cellDist(q, t) <= 1 && (q === t || !this.guarded(q))).map(q => ({ v: q, k: q === t ? 1 : 0.5 }));
     if (w.chain) {
-      const near = foes.filter(q => q !== t && this.cellDist(q, t) <= 3).sort((x, y) => this.cellDist(x, t) - this.cellDist(y, t))[0];
+      const near = foes.filter(q => q !== t && !this.guarded(q) && this.cellDist(q, t) <= 3).sort((x, y) => this.cellDist(x, t) - this.cellDist(y, t))[0];
       if (near) victims.push({ v: near, k: 0.5 });
     }
     const base = this.atkDmg(p), hits = [], kos = [];
@@ -826,6 +828,7 @@ class Game {
         const loot = Math.min(300, Math.max(100, Math.round(Math.max(0, v.money) * 0.1)));
         this.say(`${v.name} в нокауте! Пропускает следующий ход и отдаёт ${this.money(loot)} игроку ${p.name}`);
         v.frozen = Math.max(v.frozen || 0, 1);
+        v.guardUntil = (this.turnSeq || 0) + 2 * this.alive().length + 1;
         this.pay(v, p, loot, 'нокаут');
         v.hp = this.maxHp(v);
         if (this.heroOf(p)) p.ult = Math.min(100, (p.ult || 0) + 25);
@@ -2069,7 +2072,7 @@ class Game {
       roles: ROLES,
       players: this.players.map(p => ({
         team: p.team, role: p.role, token: p.token, skin: p.skin || 'lacquer',
-        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', pet: p.pet || 'none', hero: this.heroOf(p), heroLv: p.heroLv || 1, ult: p.ult || 0, hp: this.combatOn() ? (p.hp ?? this.maxHp(p)) : null, maxhp: this.combatOn() ? this.maxHp(p) : null, weapon: this.combatOn() ? this.weaponOf(p) : null, atk: this.combatOn() ? this.atkDmg(p) : 0, attackUsed: p.attackTurn === this.turnSeq, targets: p.id === pid ? this.targetsOf(p) : [], immune: !!p.immune, frozen: p.frozen || 0, loan: p.loan ? p.loan.turns : 0, trophies: p.trophies || 0, nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
+        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', pet: p.pet || 'none', hero: this.heroOf(p), heroLv: p.heroLv || 1, ult: p.ult || 0, hp: this.combatOn() ? (p.hp ?? this.maxHp(p)) : null, maxhp: this.combatOn() ? this.maxHp(p) : null, weapon: this.combatOn() ? this.weaponOf(p) : null, atk: this.combatOn() ? this.atkDmg(p) : 0, attackUsed: p.attackTurn === this.turnSeq, targets: p.id === pid ? this.targetsOf(p) : [], immune: !!p.immune, guard: this.guarded(p), frozen: p.frozen || 0, loan: p.loan ? p.loan.turns : 0, trophies: p.trophies || 0, nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
         id: p.id, name: p.name, color: p.color, bot: p.bot, money: p.money, pos: p.pos,
         jail: p.jail, jailCards: p.jailCards, hand: p.id === pid ? (p.hand || []) : [], handCount: (p.hand || []).length, cardUsed: p.usedCardTurn === this.turnSeq, bankrupt: p.bankrupt, connected: p.connected,
         debt: this.debtTotal(p), worth: this.liquidValue(p),
