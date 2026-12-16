@@ -145,7 +145,7 @@ function newCode() {
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
-const STATIC_KEYS = ['board', 'stratInfo', 'roles', 'rules'];
+const STATIC_KEYS = ['board', 'stratInfo', 'heroInfo', 'roles', 'rules'];
 function broadcast(room) {
   room.lastActive = Date.now();
   if (room.game.phase === 'finished' && !room.rewarded) awardRoom(room);
@@ -182,6 +182,9 @@ function botDelay(room) {
   const cid = g.lastCasino && g.lastCasino.id;
   if (room.lastCasinoId !== undefined && cid !== room.lastCasinoId) d += 3000; // шарик казино катится по физике
   room.lastCasinoId = cid;
+  const uid = g.lastUlt && g.lastUlt.id;   // заставка ульты + эффект на поле
+  if (room.lastUltId !== undefined && uid !== room.lastUltId) d += 2600;
+  room.lastUltId = uid;
   const rid = g.lastRoulette && g.lastRoulette.id;
   if (room.lastRouletteId !== undefined && rid !== room.lastRouletteId) d += 3500; // барабан крутится по физике
   room.lastRouletteId = rid;
@@ -233,6 +236,9 @@ function applyEquip(room, ws) {
   try { room.game.setSkin(ws.pid, e.skin || 'lacquer'); } catch (err) { /* старый скин */ }
   p.diceSkin = e.dice || 'ivory'; p.trail = e.trail || 'none'; p.frame = e.frame || 'none'; p.title = e.title || 'none'; p.nickStyle = e.nick || 'none'; p.houseSkin = e.house || 'classic'; p.pet = e.pet || 'none';
   p.nick = ws.acc.nick;
+  const hh = accounts.selHero(ws.acc);
+  try { room.game.setHero(ws.pid, hh, (accounts.heroesOf(ws.acc)[hh] || {}).lv || 1); } catch (err) { /* */ }
+  p.trophies = accounts.trophies(ws.acc);
 }
 function sendAccount(ws, extra = {}) {
   if (ws.acc) send(ws, Object.assign({ t: 'account', acc: accounts.pub(ws.acc), cloud: accounts.usingCloud() }, extra));
@@ -267,14 +273,22 @@ function awardRoom(room) {
     const mapInfo = room.maps[room.settings.map] || {};
     accounts.addHistory(ws.acc, { map: mapInfo.name || '', place, of: g.players.length, won: ws.pid === g.winner, coins, rounds: g.round,
       winner: (g.player(g.winner) || {}).name || '', money: me ? me.money : 0, fields: mine.length });
-    sendAccount(ws, { reward: { coins, place }, ach });
+    // трофеи персонажа, которым играл
+    let tro = null;
+    if (me && me.hero && k > 0) {
+      const d = accounts.trophyDelta(place, g.players.length, humans <= 1);
+      const r = accounts.addTrophies(ws.acc, me.hero, d);
+      tro = { hero: me.hero, delta: d, total: r.after };
+      ach.push(...r.got);
+    }
+    sendAccount(ws, { reward: { coins, place, trophies: tro }, ach });
   }
 }
 // вход через Google: игра открывает браузер, после входа страница /auth/done передаёт токен сюда,
 // а игра раз в пару секунд спрашивает «готово?» по своему коду state
 const googlePending = new Map();   // state -> { tok, at }
 const PUBLIC_URL = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://rento-eu.onrender.com';   // Render сам сообщает адрес сервиса
-const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins']);
+const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins', 'heroes', 'hero_select', 'hero_buy', 'hero_upgrade']);
 async function handleAccount(ws, msg) {
   const curRoom = () => (ws.code ? rooms.get(ws.code) : null);
   let room = curRoom();
@@ -384,6 +398,25 @@ async function handleAccount(ws, msg) {
     case 'equip': {
       if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
       try { accounts.equip(ws.acc, String(msg.slot || ''), String(msg.value || '')); } catch (e) { throw new GameError(e.message); }
+      sendAccount(ws);
+      if (room) { applyEquip(room, ws); broadcast(room); }
+      break;
+    }
+    case 'heroes': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc) });
+      break;
+    }
+    case 'hero_select': case 'hero_buy': case 'hero_upgrade': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      const h = String(msg.hero || '');
+      let lv = 0;
+      try {
+        if (msg.t === 'hero_select') accounts.heroSelect(ws.acc, h);
+        else if (msg.t === 'hero_buy') accounts.heroBuy(ws.acc, h);
+        else lv = accounts.heroUpgrade(ws.acc, h);
+      } catch (e) { throw new GameError(e.message); }
+      send(ws, { t: 'heroes', ...accounts.heroesView(ws.acc), did: msg.t, hero: h, lv });
       sendAccount(ws);
       if (room) { applyEquip(room, ws); broadcast(room); }
       break;

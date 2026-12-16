@@ -1,6 +1,38 @@
 'use strict';
 // Простой бот: возвращает следующее действие или null, если делать нечего.
 
+// Бот жмёт ульту, когда она заряжена и есть смысл
+function botUlt(g, p) {
+  const h = g.heroOf(p);
+  if (!h || (p.ult || 0) < 100 || !['roll', 'done'].includes(g.phase)) return null;
+  const others = g.alive().filter(q => q !== p);
+  switch (h) {
+    case 'banker': return p.loan ? null : { type: 'ult' };
+    case 'lawyer': return p.immune ? null : { type: 'ult' };
+    case 'thief': return others.some(q => q.money > 0) ? { type: 'ult' } : null;
+    case 'baron': return { type: 'ult' };
+    case 'builder': { const own = g.ownedBy(p.id); const c = own.find(i => !g.canBuild(p.id, i, true)) ?? own.find(i => !g.canFreeHouse(p, i)); return c !== undefined ? { type: 'ult', cell: c } : null; }
+    case 'auctioneer': {
+      const free = g.cells.map((c, i) => i).filter(i => ['property', 'station', 'utility'].includes(g.cells[i].type) && !g.own[i]);
+      if (!free.length || p.money < 300) return null;
+      free.sort((a, b) => g.cells[b].price - g.cells[a].price);
+      return { type: 'ult', cell: free[0] };
+    }
+    case 'racer': {
+      if (g.phase !== 'roll' || p.jail) return null;
+      const [r, k] = g.rk(p); const ring = g.rings[r];
+      for (let n = 12; n >= 2; n--) { const i = ring[(k + n) % ring.length]; if (['property', 'station', 'utility'].includes(g.cells[i].type) && !g.own[i]) return { type: 'ult', steps: n }; }
+      return { type: 'ult', steps: 7 };
+    }
+    case 'magician': {
+      if (g.phase !== 'roll' || p.jail) return null;
+      const t = others.find(q => !q.jail);
+      return t ? { type: 'ult', target: t.id } : null;
+    }
+  }
+  return null;
+}
+
 function botAction(g, pid) {
   const p = g.player(pid);
   if (!p || p.bankrupt || g.phase === 'lobby' || g.phase === 'finished') return null;
@@ -45,10 +77,11 @@ function botAction(g, pid) {
 
   if (g.cur().id !== pid) return null;
 
+  { const u = botUlt(g, p); if (u) return u; }
   switch (g.phase) {
     case 'roll':
       if (p.jail && p.jailCards) return { type: 'jail_card' };
-      if (p.jail && p.money > g.rules.jailFine + 400) return { type: 'jail_pay' };
+      if (p.jail && p.money > g.jailFine(p) + 400) return { type: 'jail_pay' };
       { const c = botCard(g, p, 'roll'); if (c) return c; }
       return { type: 'roll' };
     case 'decide': {

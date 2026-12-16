@@ -142,6 +142,7 @@ class Game {
       money: 0, pos: 0, jail: false, jailTurns: 0, jailCards: 0, hand: [],
       bankrupt: false, connected: !bot, debts: [],
       team: null, role: null, token: 'pawn', skin: 'lacquer',
+      hero: bot ? Object.keys(Game.HEROES)[Math.floor(this.rng() * 8)] : 'banker', heroLv: 1, ult: 0,
     };
     this.players.push(p);
     if (!this.hostId && !bot) this.hostId = p.id;
@@ -176,6 +177,12 @@ class Game {
     if (!TOKENS.includes(token)) this.fail('Нет такой фишки');
     p.token = token;
   }
+  setHero(pid, hero, lv = 1) {
+    const p = this.player(pid); if (!p) this.fail('Нет такого игрока');
+    if (!Game.HEROES[hero]) this.fail('Нет такого персонажа');
+    if (this.phase !== 'lobby' && p.hero !== hero) return;   // в партии персонажа не меняют
+    p.hero = hero; p.heroLv = Math.min(7, Math.max(1, Math.floor(lv) || 1));
+  }
   setSkin(pid, skin) {
     const p = this.player(pid); if (!p) this.fail('Нет такого игрока');
     if (!SKINS.includes(skin)) this.fail('Нет такого скина');
@@ -187,7 +194,8 @@ class Game {
   houseRefund(p) { return this.hasRole(p, 'builder') ? 0.75 : this.rules.sellHouseRefund; }
   mortRate(p) { return this.hasRole(p, 'broker') ? 0.6 : this.rules.mortgageRate; }
   houseK() { const h = this.houseMod; return h && this.turnSeq < h.until ? h.k : 1; }
-  houseCost(p, i) { return Math.round(this.cells[i].house * this.houseK() * (this.hasRole(p, 'builder') ? 0.7 : 1)); }
+  houseCost(p, i) { return Math.round(this.cells[i].house * this.houseK() * (this.hasRole(p, 'builder') ? 0.7 : 1) * (this.isHero(p, 'builder') ? 0.8 : 1)); }
+  jailFine(p) { return this.isHero(p, 'magician') ? 0 : this.rules.jailFine; }
 
   removePlayer(pid) {
     if (this.phase !== 'lobby') this.fail('Игра уже началась');
@@ -228,7 +236,7 @@ class Game {
       for (let k = 0; k < Math.max(A.length, B.length); k++) { if (A[k] !== undefined) order.push(A[k]); if (B[k] !== undefined) order.push(B[k]); }
     }
     this.players = order.map(i => this.players[i]);
-    for (const p of this.players) { p.money = this.rules.startMoney; p.hand = []; if (this.rules.strategyCards !== false) for (let k = 0; k < Game.HAND_START; k++) this.dealCard(p); }
+    for (const p of this.players) { p.money = this.rules.startMoney; p.hand = []; p.ult = 0; p.loan = null; p.immune = false; if (this.rules.strategyCards !== false) for (let k = 0; k < Game.HAND_START; k++) this.dealCard(p); }
     this.turnSeq = 1;
     // Режим «Быстрая»: случайные поля на старте
     const nRand = this.rules.randomStartProperties || 0;
@@ -380,11 +388,14 @@ class Game {
         if (this.hasRole(p, 'traveler') && ring === this.rings[0]) {
           bonus += 150;
         }
+        if (this.isHero(p, 'banker')) bonus = Math.round(bonus * 1.1);
+        this.chargeUlt(p, L);
         p.money += bonus;
         this.logTransfer({ from: null, to: p.id, amount: bonus, reason: 'прошёл ' + first.name, atStart: true });
         this.say(`${p.name} прошёл ${first.name}: +${this.money(bonus)}`);
       } else if (k + steps >= L && r > 0) {
         // круг по верхнему этажу: 2-й этаж — 100, 3-й — 400 (можно задать rules.floorLapBonus)
+        this.chargeUlt(p, L);
         const fl = this.rules.floorLapBonus || [0, 100, 400];
         bonus = fl[Math.min(r, fl.length - 1)] || 0;
         if (bonus > 0) {
@@ -474,6 +485,9 @@ class Game {
         if (this.sameTeam(p, owner)) { this.say(`${owner.name} — твоя команда, аренда не платится`); break; }
         let rent = Math.round(this.rentFor(i) * (this.rules.rentMultiplier || 1));
         if (this.hasRole(p, 'miser')) rent = Math.round(rent * 0.75);
+        if (this.isHero(p, 'thief')) rent = Math.round(rent * 0.93);
+        if (this.isHero(owner, 'baron')) rent = Math.round(rent * 1.05);
+        if (p.immune) { p.immune = false; this.say(`${p.name}: иммунитет — аренда за ${c.name} не платится`); break; }
         if (this.stratUse(p, 'shield', `аренда за ${c.name} — 0`)) break;
         if (this.stratUse(owner, 'double', `аренда за ${c.name} ×2`)) rent *= 2;
         this.say(`${p.name} платит аренду ${this.money(rent)} игроку ${owner.name}`);
@@ -486,7 +500,9 @@ class Game {
       }
       case 'tax':
       {
-        const tax = this.hasRole(p, 'lucky') ? Math.round(c.amount / 2) : c.amount;
+        let tax = this.hasRole(p, 'lucky') ? Math.round(c.amount / 2) : c.amount;
+        if (this.isHero(p, 'lawyer')) tax = Math.round(tax * 0.85);
+        if (p.immune) { p.immune = false; this.say(`${p.name}: иммунитет — налог не платится`); break; }
         this.say(`${p.name} платит налог ${this.money(tax)}${tax < c.amount ? ' (Везунчик: половина)' : ''}`);
         if (this.stratUse(p, 'shield', `${c.name} — не платит`)) break;
         this.pay(p, null, tax, c.name || 'налог', true);
@@ -525,6 +541,102 @@ class Game {
     }
   }
 
+
+  // ---------- ПЕРСОНАЖИ: пассивка + ульта. Ульта копится за пройденные круги ----------
+  // Сила у всех одинаковая: редкость — только уникальность. Уровень (1–7) даёт +5% к цифрам ульты.
+  static HEROES = {
+    banker:     { name: 'Монетыч', role: 'Банкир', rarity: 'common', passive: '+10% к бонусу за круг', ult: 'Кредит', ultText: 'Сразу получаешь 450. Через 3 своих хода банк заберёт 400 обратно', mode: 'any' },
+    builder:    { name: 'Кирпич', role: 'Строитель', rarity: 'common', passive: 'Дома на 20% дешевле', ult: 'Стройбригада', ultText: 'Строишь 1 дом бесплатно на любом своём поле — даже без всей группы', mode: 'any', cell: 'build' },
+    racer:      { name: 'Турбо', role: 'Гонщик', rarity: 'rare', passive: 'За каждый дубль +80', ult: 'Нитро', ultText: 'Вместо броска сам выбираешь, на сколько пойти: от 2 до 12', mode: 'roll', steps: true },
+    lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 15% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду или налог не платишь', mode: 'any' },
+    thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 8% денег у самого богатого соперника (от 80 до 300)', mode: 'any' },
+    auctioneer: { name: 'Молоток', role: 'Аукционист', rarity: 'epic', passive: 'Выигранный аукцион на 10% дешевле', ult: 'Продано!', ultText: 'Любая свободная территория сразу уходит на аукцион, а ты платишь за неё на 30% меньше', mode: 'any', cell: 'free' },
+    magician:   { name: 'Мистик Фокс', role: 'Фокусник', rarity: 'mythic', passive: 'Выход из тюрьмы бесплатный', ult: 'Подмена', ultText: 'Вместо броска меняешься местами с выбранным игроком', mode: 'roll', target: true },
+    baron:      { name: 'Барон Злато', role: 'Магнат', rarity: 'legendary', passive: '+5% к аренде, которую тебе платят', ult: 'Дивиденды', ultText: 'Получаешь 35 за каждое своё поле не в залоге (от 150 до 400)', mode: 'any' },
+  };
+  heroOf(p) { return this.rules.heroes !== false && p && Game.HEROES[p.hero] ? p.hero : null; }
+  isHero(p, h) { return this.heroOf(p) === h; }
+  ultK(p) { return 1 + 0.05 * (Math.min(7, Math.max(1, p.heroLv || 1)) - 1); }
+  chargeUlt(p, L) {
+    if (!this.heroOf(p) || p.bankrupt) return;
+    const add = Math.min(100, Math.round(L * 1.25));   // круг на 40 клеток = 50%, на 28 = 35%, на 80 = 100%
+    const was = p.ult || 0;
+    p.ult = Math.min(100, was + add);
+    if (p.ult >= 100 && was < 100) this.say(`${p.name}: ульта «${Game.HEROES[p.hero].ult}» готова!`);
+  }
+  useUlt(p, a) {
+    const H = Game.HEROES[this.heroOf(p)];
+    if (!H) this.fail('У тебя нет персонажа');
+    if ((p.ult || 0) < 100) this.fail('Ульта ещё не заряжена');
+    if (H.mode === 'roll' && (this.phase !== 'roll' || p.jail)) this.fail('Эту ульту применяют вместо броска кубиков');
+    if (H.mode === 'any' && !['roll', 'done'].includes(this.phase)) this.fail('Сейчас нельзя');
+    const k = this.ultK(p), m = v => this.money(v);
+    const fire = (text, other = null) => {
+      p.ult = 0;
+      this.lastUlt = { id: (this.lastUlt ? this.lastUlt.id : 0) + 1, pid: p.id, hero: p.hero, name: H.ult, text, other };
+      this.say(`${p.name} — УЛЬТА «${H.ult}»: ${text}`);
+    };
+    switch (p.hero) {
+      case 'banker': {
+        if (p.loan) this.fail('Сначала верни прошлый кредит');
+        const v = Math.round(450 * k);
+        p.money += v; p.loan = { amount: 400, turns: 3 };
+        this.logTransfer({ from: null, to: p.id, amount: v, reason: 'ульта «Кредит»' });
+        fire(`берёт кредит +${m(v)}`); this.settleDebts(p); break;
+      }
+      case 'builder': {
+        const ci = Math.floor(Number(a.cell));
+        const why = this.canFreeHouse(p, ci); if (why) this.fail(why);
+        this.own[ci].houses++; this.st(p).built++;
+        fire(`бесплатно строит ${this.own[ci].houses >= this.rules.maxHouses ? 'отель' : 'дом'} на ${this.cells[ci].name}`); break;
+      }
+      case 'racer': {
+        const n = Math.floor(Number(a.steps));
+        if (!(n >= 2 && n <= 12)) this.fail('Выбери от 2 до 12');
+        fire(`включает нитро и идёт на ${n}`);
+        this.dice = [n]; this.rollId = (this.rollId || 0) + 1; this.phase = 'done'; this.canRollAgain = false;
+        this.move(p, n); break;
+      }
+      case 'lawyer': {
+        if (p.immune) this.fail('Иммунитет уже действует');
+        p.immune = true; fire('следующую аренду или налог не платит'); break;
+      }
+      case 'thief': {
+        const rich = this.alive().filter(q => q !== p && !this.sameTeam(p, q)).sort((x, y) => y.money - x.money)[0];
+        if (!rich || rich.money <= 0) this.fail('Не у кого забирать');
+        const v = Math.round(Math.min(300 * k, Math.max(80, rich.money * 0.08 * k)));
+        fire(`вытаскивает ${m(v)} у ${rich.name}`, rich.id);
+        this.pay(rich, p, v, 'ульта «Ловкие руки»'); break;
+      }
+      case 'auctioneer': {
+        const ci = Math.floor(Number(a.cell));
+        const cc = this.cells[ci];
+        if (!cc || !['property', 'station', 'utility'].includes(cc.type) || this.own[ci]) this.fail('Выбери свободную территорию');
+        const back = this.phase;
+        fire(`выставляет на аукцион: ${this.cellName(ci)}`);
+        this.startAuction(ci);
+        this.auction.ret = back; this.auction.disc = { pid: p.id, k: 0.7 }; break;
+      }
+      case 'magician': {
+        const tgt = this.player(a.target);
+        if (!tgt || tgt.bankrupt || tgt === p) this.fail('Выбери другого игрока');
+        fire(`меняется местами с ${tgt.name}`, tgt.id);
+        this.phase = 'done'; this.rollId = (this.rollId || 0) + 1; this.canRollAgain = false;
+        const pp = p.pos, pr = p.ring, tp = tgt.pos, tr = tgt.ring || 0;
+        this.trail(p, tp, 'j'); p.pos = tp; p.ring = tr;
+        this.trail(tgt, pp, 'j'); tgt.pos = pp; tgt.ring = pr;
+        if (tgt.jail) { tgt.jail = false; tgt.jailTurns = 0; }
+        this.land(p, true); break;
+      }
+      case 'baron': {
+        const n = this.ownedBy(p.id).filter(i => !this.own[i].mortgaged).length;
+        const v = Math.round(Math.min(400 * k, Math.max(150, 35 * n * k)));
+        p.money += v; this.logTransfer({ from: null, to: p.id, amount: v, reason: 'ульта «Дивиденды»' });
+        fire(`получает дивиденды ${m(v)}`); this.settleDebts(p); break;
+      }
+    }
+  }
+
   // ---------- стратегические карты: держишь «в руке» и играешь в нужный момент ----------
   static STRAT = {
     // mode: roll — только вместо броска кубиков; any — в свой ход до конца хода; done — после хода; auto — срабатывает само
@@ -553,8 +665,8 @@ class Game {
     housedear: { name: 'Стройка дороже', text: 'Два круга дома у всех стоят на 50% дороже', mode: 'any' },
     auction:   { name: 'Аукцион', text: 'Выбери любую свободную территорию — она сразу уходит на аукцион. Торгуются все, и ты тоже', mode: 'any', cell: true },
   };
-  static HAND_START = 4;
-  static HAND_MAX = 5;
+  static HAND_START = 2;
+  static HAND_MAX = 2;
   dealCard(p) {
     p.hand = p.hand || [];
     if (p.hand.length >= Game.HAND_MAX) return null;
@@ -833,6 +945,10 @@ class Game {
     this.phase = 'roll';
     // в минусе и продать нечего — сразу банкрот, иначе игрок сначала выходит из минуса
     const np = this.players[i];
+    if (np.loan) {
+      np.loan.turns--;
+      if (np.loan.turns <= 0) { const v = np.loan.amount; np.loan = null; this.say(`${np.name} возвращает кредит ${this.money(v)}`); this.pay(np, null, v, 'возврат кредита'); }
+    }
     if (np.money < 0) {
       if (this.liquidValue(np) < 0) { this.say(`${np.name} не может выйти из минуса`); this.bankrupt(np); return; }
       this.say(`${np.name}: ты в минусе ${this.money(np.money)} — продай дома или заложи поля, потом бросай кубики`);
@@ -844,8 +960,17 @@ class Game {
   }
 
   // ---------- проверки для кнопок ----------
-  canBuild(pid, i) {
+  // ульта Кирпича: дом на любом своём поле (без группы), но не на заложенном и не выше отеля
+  canFreeHouse(p, i) {
     const c = this.cells[i], o = this.own[i];
+    if (!c || !o || o.owner !== p.id || c.type !== 'property') return 'Выбери своё поле';
+    if (o.mortgaged) return 'Поле в залоге';
+    if (o.houses >= this.rules.maxHouses) return 'Уже отель';
+    return null;
+  }
+  canBuild(pid, i, free = false) {
+    const c = this.cells[i], o = this.own[i];
+    if (!c) return 'Нет такой клетки';
     if (!o || o.owner !== pid || c.type !== 'property') return 'Это не твоё поле';
     if (this.rules.buildOnlyOnOwnTurn && (this.cur().id !== pid || !['roll', 'done'].includes(this.phase))) return 'Строить можно только в свой ход';
     if (!c.solo && !this.hasFullSet(pid, c.group)) return 'Нужна вся группа полей';
@@ -853,7 +978,7 @@ class Game {
     if (g.some(j => this.own[j].mortgaged)) return 'В группе есть заложенное поле';
     if (o.houses >= this.rules.maxHouses) return 'Уже отель';
     if (this.rules.evenBuild && o.houses > Math.min(...g.map(j => this.own[j].houses))) return 'Строй равномерно';
-    if (this.player(pid).money < this.houseCost(this.player(pid), i)) return 'Не хватает денег';
+    if (!free && this.player(pid).money < this.houseCost(this.player(pid), i)) return 'Не хватает денег';
     return null;
   }
   // Автопродажа: дома (по одному, равномерно), потом залог полей — пока не хватит на долги
@@ -928,7 +1053,7 @@ class Game {
     const c = this.cells[i], o = this.own[i];
     if (!o || o.owner !== pid || !o.houses) return 'Нет домов';
     const g = this.groupCells(c.group);
-    if (this.rules.evenBuild && o.houses < Math.max(...g.map(j => this.own[j].houses))) return 'Продавай равномерно';
+    if (this.rules.evenBuild && o.houses < Math.max(...g.map(j => (this.own[j] && this.own[j].owner === o.owner) ? this.own[j].houses : 0))) return 'Продавай равномерно';
     return null;
   }
   canMortgage(pid, i) {
@@ -936,7 +1061,7 @@ class Game {
     if (!o || o.owner !== pid) return 'Это не твоё поле';
     if (o.mortgaged) return 'Уже в залоге';
     const c = this.cells[i];
-    if (c.group && this.groupHasHouses(c.group)) return 'Сначала продай дома в группе';
+    if (c.group && this.groupCells(c.group).some(j => this.own[j] && this.own[j].owner === pid && this.own[j].houses > 0)) return 'Сначала продай дома в группе';
     return null;
   }
   unmortgageCost(i) {
@@ -980,6 +1105,7 @@ class Game {
     if (isCur) this.turnStartedAt = this.now();
 
     switch (a.type) {
+      case 'ult': { mine(); noDebts(); this.useUlt(p, a); break; }
       case 'use_card': {
         mine(); noDebts();
         const kind = String(a.card || '');
@@ -1180,9 +1306,9 @@ class Game {
           } else {
             p.jailTurns++;
             if (p.jailTurns >= this.rules.maxJailTurns) {
-              this.say(`${p.name} платит штраф ${this.money(this.rules.jailFine)} и выходит`);
+              this.say(`${p.name} платит штраф ${this.money(this.jailFine(p))} и выходит`);
               p.jail = false; p.jailTurns = 0;
-              this.pay(p, null, this.rules.jailFine, 'тюрьма', true);
+              this.pay(p, null, this.jailFine(p), 'тюрьма', true);
               this.move(p, sum);
             }
           }
@@ -1199,6 +1325,7 @@ class Game {
           } else this.speed = null;
           if (dbl) {
             this.doubles++;
+            if (this.isHero(p, 'racer')) { p.money += 80; this.logTransfer({ from: null, to: p.id, amount: 80, reason: 'Турбо: дубль' }); }
             if (this.rules.threeDoublesToJail && this.doubles >= 3) {
               this.say('Три дубля подряд!');
               this.sendToJail(p);
@@ -1235,8 +1362,8 @@ class Game {
       case 'jail_pay': {
         mine(); noDebts();
         if (!p.jail || this.phase !== 'roll') this.fail('Ты не в тюрьме');
-        if (p.money < this.rules.jailFine) this.fail('Не хватает денег');
-        this.pay(p, null, this.rules.jailFine, 'тюрьма', true);
+        if (p.money < this.jailFine(p)) this.fail('Не хватает денег');
+        this.pay(p, null, this.jailFine(p), 'тюрьма', true);
         p.jail = false; p.jailTurns = 0;
         this.say(`${p.name} заплатил залог и вышел из тюрьмы`);
         break;
@@ -1530,6 +1657,12 @@ class Game {
     this.auction = null;
     this.phase = au.ret || 'done';
     const w = au.bidder ? this.player(au.bidder) : null;
+    if (au.bidder && w) {
+      let k = 1;
+      if (au.disc && au.disc.pid === w.id) k *= au.disc.k;
+      if (this.isHero(w, 'auctioneer')) k *= 0.9;
+      if (k < 1) { const nb = Math.round(au.bid * k); if (nb < au.bid) this.say(`${w.name} платит со скидкой: ${this.money(nb)} вместо ${this.money(au.bid)}`); au.bid = nb; }
+    }
     if (w && !w.bankrupt && w.money >= au.bid) {
       w.money -= au.bid;
       this.logTransfer({ from: w.id, to: null, amount: au.bid, reason: 'аукцион: ' + this.cellName(au.cell) });
@@ -1681,7 +1814,7 @@ class Game {
       roles: ROLES,
       players: this.players.map(p => ({
         team: p.team, role: p.role, token: p.token, skin: p.skin || 'lacquer',
-        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', pet: p.pet || 'none', nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
+        diceSkin: p.diceSkin || 'ivory', trail: p.trail || 'none', frame: p.frame || 'none', title: p.title || 'none', nickStyle: p.nickStyle || 'none', houseSkin: p.houseSkin || 'classic', pet: p.pet || 'none', hero: this.heroOf(p), heroLv: p.heroLv || 1, ult: p.ult || 0, immune: !!p.immune, loan: p.loan ? p.loan.turns : 0, trophies: p.trophies || 0, nick: p.nick || '', ring: p.ring || 0, extraRolls: p.extraRolls || 0,
         id: p.id, name: p.name, color: p.color, bot: p.bot, money: p.money, pos: p.pos,
         jail: p.jail, jailCards: p.jailCards, hand: p.id === pid ? (p.hand || []) : [], handCount: (p.hand || []).length, cardUsed: p.usedCardTurn === this.turnSeq, bankrupt: p.bankrupt, connected: p.connected,
         debt: this.debtTotal(p), worth: this.liquidValue(p),
@@ -1696,6 +1829,8 @@ class Game {
       lastCasino: this.lastCasino || null,
       transfers: this.transfers,
       lastStrat: this.lastStrat,
+      lastUlt: this.lastUlt || null,
+      heroInfo: Game.HEROES,
       stratInfo: Game.STRAT,
       moves: this.moves,
       board: this.board,

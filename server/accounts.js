@@ -204,7 +204,7 @@ function farmCount(acc, key) {
   return acc.farm.pairs[key];
 }
 function pub(acc) {
-  return { nick: acc.nick, coins: acc.coins, gems: acc.gems || 0, inv: Object.keys(acc.inv || {}), equip: acc.equip, stats: acc.stats, ach: Object.keys(acc.ach || {}) };
+  return { nick: acc.nick, coins: acc.coins, gems: acc.gems || 0, inv: Object.keys(acc.inv || {}), equip: Object.assign({}, acc.equip, { hero: selHero(acc) }), stats: acc.stats, ach: Object.keys(acc.ach || {}), trophies: trophies(acc), heroes: heroesOf(acc) };
 }
 // Шансы кейса (для экрана «шансы»)
 function caseOdds(caseId) {
@@ -296,8 +296,8 @@ async function leaderboard() {
     } catch (e) { all = []; }
   }
   if (!all.length) all = [...cache.values()];
-  return all.map(a => ({ nick: a.nick, wins: (a.stats && a.stats.wins) || 0, games: (a.stats && a.stats.games) || 0, ach: Object.keys(a.ach || {}).length }))
-    .filter(x => x.games > 0).sort((x, y) => y.wins - x.wins || y.games - x.games).slice(0, 30);
+  return all.map(a => ({ nick: a.nick, wins: (a.stats && a.stats.wins) || 0, games: (a.stats && a.stats.games) || 0, ach: Object.keys(a.ach || {}).length, trophies: Object.values(a.heroes || {}).reduce((s, h) => s + (h.tr || 0), 0), hero: (a.equip && a.equip.hero) || 'banker' }))
+    .filter(x => x.games > 0).sort((x, y) => y.trophies - x.trophies || y.wins - x.wins || y.games - x.games).slice(0, 30);
 }
 // ---------- история партий ----------
 function addHistory(acc, h) {
@@ -412,5 +412,74 @@ function shopExchange(acc, n) {
   save(acc);
   return c;
 }
-module.exports = { showcase, shopView, shopBuy, shopSell, shopExchange, farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
+
+// ---------- ПЕРСОНАЖИ, ПРОКАЧКА И ТРОФЕИ ----------
+// На старте у всех только Монетыч. Остальных открывают на «Пути трофеев» или покупают за монеты.
+const HERO_LIST = ['banker', 'builder', 'racer', 'lawyer', 'thief', 'auctioneer', 'magician', 'baron'];
+const HERO_PRICE = { builder: 400, racer: 700, lawyer: 700, thief: 1200, auctioneer: 1200, magician: 2000, baron: 3200 };
+const LV_COST = [0, 0, 80, 150, 250, 400, 600, 900];   // цена перехода на уровень 2..7
+// Путь трофеев: на отметке — персонаж или монеты
+const ROAD = [
+  { at: 10, coins: 50 }, { at: 30, hero: 'builder' }, { at: 60, coins: 80 }, { at: 100, hero: 'racer' },
+  { at: 150, coins: 120 }, { at: 220, hero: 'lawyer' }, { at: 300, coins: 150 }, { at: 400, hero: 'thief' },
+  { at: 500, coins: 200 }, { at: 620, hero: 'auctioneer' }, { at: 750, coins: 250 }, { at: 900, hero: 'magician' },
+  { at: 1100, coins: 300 }, { at: 1300, gems: 1 }, { at: 1500, hero: 'baron' }, { at: 1800, coins: 400 }, { at: 2200, gems: 2 },
+];
+function heroesOf(acc) {
+  if (!acc.heroes) acc.heroes = {};
+  if (!acc.heroes.banker) acc.heroes.banker = { lv: 1, tr: 0 };
+  return acc.heroes;
+}
+function trophies(acc) { return Object.values(heroesOf(acc)).reduce((s, h) => s + (h.tr || 0), 0); }
+function selHero(acc) { const h = (acc.equip && acc.equip.hero) || 'banker'; return heroesOf(acc)[h] ? h : 'banker'; }
+function heroSelect(acc, h) {
+  if (!heroesOf(acc)[h]) throw new Error('Этот персонаж ещё не открыт');
+  acc.equip.hero = h; save(acc);
+}
+function heroBuy(acc, h) {
+  const H = heroesOf(acc);
+  if (!HERO_PRICE[h]) throw new Error('Нет такого персонажа');
+  if (H[h]) throw new Error('Уже открыт');
+  if (acc.coins < HERO_PRICE[h]) throw new Error(`Не хватает монет: нужно ${HERO_PRICE[h]}`);
+  acc.coins -= HERO_PRICE[h]; H[h] = { lv: 1, tr: 0 }; acc.equip.hero = h; save(acc);
+}
+function heroUpgrade(acc, h) {
+  const x = heroesOf(acc)[h];
+  if (!x) throw new Error('Этот персонаж ещё не открыт');
+  if (x.lv >= 7) throw new Error('Уже максимальный уровень');
+  const c = LV_COST[x.lv + 1];
+  if (acc.coins < c) throw new Error(`Не хватает монет: нужно ${c}`);
+  acc.coins -= c; x.lv++; save(acc);
+  return x.lv;
+}
+// Трофеи за место: зависят от числа игроков. С ботами — только плюс и поменьше.
+function trophyDelta(place, n, botsOnly) {
+  if (botsOnly) return place === 1 ? 3 : (place === 2 && n > 2 ? 1 : 0);
+  const tbl = n <= 2 ? [8, -4] : n === 3 ? [9, 3, -3] : n === 4 ? [10, 5, 0, -4] : [10, 6, 3, 0, -2, -4, -5, -6];
+  return tbl[Math.min(place - 1, tbl.length - 1)];
+}
+function addTrophies(acc, hero, delta) {
+  const H = heroesOf(acc), x = H[hero] || H.banker;
+  const before = trophies(acc);
+  x.tr = Math.max(0, (x.tr || 0) + delta);
+  const after = trophies(acc);
+  acc.road = acc.road || {};
+  const got = [];
+  for (const r of ROAD) {
+    if (after >= r.at && !acc.road[r.at]) {
+      acc.road[r.at] = true;
+      if (r.hero) { if (!H[r.hero]) { H[r.hero] = { lv: 1, tr: 0 }; got.push({ name: 'Новый персонаж!', hero: r.hero }); } else { acc.coins += 150; got.push({ name: 'Путь трофеев', coins: 150 }); } }
+      if (r.coins) { acc.coins += r.coins; got.push({ name: `Путь трофеев: ${r.at}`, coins: r.coins }); }
+      if (r.gems) { acc.gems = (acc.gems || 0) + r.gems; got.push({ name: `Путь трофеев: ${r.at}`, gems: r.gems }); }
+    }
+  }
+  save(acc);
+  return { before, after, got };
+}
+function heroesView(acc) {
+  const H = heroesOf(acc);
+  return { list: HERO_LIST.map(h => ({ id: h, owned: !!H[h], lv: H[h] ? H[h].lv : 0, tr: H[h] ? H[h].tr : 0, price: HERO_PRICE[h] || 0, road: (ROAD.find(r => r.hero === h) || {}).at || 0 })),
+    sel: selHero(acc), trophies: trophies(acc), lvCost: LV_COST, road: ROAD.map(r => ({ ...r, got: !!(acc.road || {})[r.at] })) };
+}
+module.exports = { HERO_LIST, heroesOf, trophies, selHero, heroSelect, heroBuy, heroUpgrade, trophyDelta, addTrophies, heroesView, showcase, shopView, shopBuy, shopSell, shopExchange, farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
   usingCloud: () => !!SB_URL, verifyGoogleToken, googleLogin, SB_URL };
