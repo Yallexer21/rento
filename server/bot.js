@@ -62,9 +62,7 @@ function botUlt(g, p) {
     }
     case 'racer': {
       if (g.phase !== 'roll' || p.jail) return null;
-      const [r, k] = g.rk(p); const ring = g.rings[r];
-      for (let n = 12; n >= 2; n--) { const i = ring[(k + n) % ring.length]; if (['property', 'station', 'utility'].includes(g.cells[i].type) && !g.own[i]) return { type: 'ult', steps: n }; }
-      return { type: 'ult', steps: 7 };
+      return { type: 'ult' };   // нитро: три кубика вместо двух
     }
     case 'magician': {
       if (g.phase !== 'roll' || p.jail) return null;

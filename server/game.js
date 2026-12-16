@@ -584,7 +584,7 @@ class Game {
   static HEROES = {
     banker:     { name: 'Монетыч', role: 'Банкир', rarity: 'common', passive: '+10% к бонусу за круг', ult: 'Кредит', ultText: 'Сразу получаешь 550. Через 4 своих хода банк заберёт 400 обратно', mode: 'any' },
     builder:    { name: 'Кирпич', role: 'Строитель', rarity: 'common', passive: 'Дома на 15% дешевле', ult: 'Стройбригада', ultText: 'Строишь 1 дом бесплатно на любом своём поле — даже без всей группы', mode: 'any', cell: 'build' },
-    racer:      { name: 'Турбо', role: 'Гонщик', rarity: 'rare', passive: 'За каждый дубль +80', ult: 'Нитро', ultText: 'Вместо броска сам выбираешь, на сколько пойти: от 2 до 12', mode: 'roll', steps: true },
+    racer:      { name: 'Турбо', role: 'Гонщик', rarity: 'rare', passive: 'За каждый дубль +80', ult: 'Нитро', ultText: 'Вместо обычного броска кидаешь сразу три кубика', mode: 'roll', steps: true },
     lawyer:     { name: 'Адвокатыч', role: 'Юрист', rarity: 'rare', passive: 'Налоги на 30% меньше, аренда на 10% меньше', ult: 'Иммунитет', ultText: 'Следующую аренду, налог или атаку не платишь + гонорар 80', mode: 'any' },
     thief:      { name: 'Шнырь', role: 'Карманник', rarity: 'epic', passive: 'Аренду платишь на 7% меньше', ult: 'Ловкие руки', ultText: 'Забираешь 10% денег у самого богатого соперника (от 100 до 350). Шериф ловит за руку', mode: 'any', counters: 'baron' },
     auctioneer: { name: 'Молоток', role: 'Аукционист', rarity: 'epic', passive: 'Выигранный аукцион на 10% дешевле', ult: 'Продано!', ultText: 'Любая свободная территория уходит на аукцион, ты платишь на 30% меньше. Одному случайному сопернику ставить нельзя, а один на один соперник поднимает ставку минимум на 100', mode: 'any', cell: 'free' },
@@ -632,10 +632,12 @@ class Game {
         fire(`бесплатно строит ${this.own[ci].houses >= this.rules.maxHouses ? 'отель' : 'дом'} на ${this.cells[ci].name}`); break;
       }
       case 'racer': {
-        const n = Math.floor(Number(a.steps));
-        if (!(n >= 2 && n <= 12)) this.fail('Выбери от 2 до 12');
-        fire(`включает нитро и идёт на ${n}`);
-        this.dice = [n]; this.rollId = (this.rollId || 0) + 1; this.phase = 'done'; this.canRollAgain = false;
+        // НИТРО: бросает сразу три кубика
+        const d = [1, 2, 3].map(() => 1 + Math.floor(this.rng() * 6));
+        const n = d[0] + d[1] + d[2];
+        fire(`включает нитро: три кубика — ${d.join(' + ')} = ${n}`);
+        this.dice = d; this.rollId = (this.rollId || 0) + 1; this.phase = 'done'; this.canRollAgain = false;
+        if (new Set(d).size < 3) { p.money += 80; this.logTransfer({ from: null, to: p.id, amount: 80, reason: 'Турбо: дубль' }); this.say(`${p.name}: дубль на нитро — +${this.money(80)}`); }
         this.move(p, n); break;
       }
       case 'lawyer': {
@@ -757,7 +759,7 @@ class Game {
     summon: { hero: 'lawyer',     name: 'Повестка',       min: 2, range: 6,  dmg: 38, slow: true, kind: 'paper', text: '2–6 клеток. Цель вызвана в суд: следующий ход на 2 клетки короче' },
     knife:  { hero: 'thief',      name: 'Нож-бумеранг',   min: 0, range: 3,  dmg: 50, steal: 30, kind: 'knife', text: '0–3 клетки, заодно вытаскивает 30 монет' },
     gavel:  { hero: 'auctioneer', name: 'Удар молотком',  min: 0, range: 1,  dmg: 70, kind: 'slam',   text: 'Только по соседу (0–1 клетка), но сильнее всех' },
-    bolt:   { hero: 'magician',   name: 'Цепная молния',  min: 2, range: 7,  dmg: 48, chain: true, kind: 'bolt', text: '2–7 клеток. Перескакивает на соперника рядом с целью (половина урона)' },
+    bolt:   { hero: 'magician',   name: 'Цепная молния',  min: 2, range: 7,  dmg: 54, chain: true, kind: 'bolt', text: '2–7 клеток. Перескакивает на соперника рядом с целью (половина урона)' },
     safe:   { hero: 'baron',      name: 'Сейф с неба',    min: 3, range: 8,  dmg: 42, area: true, kind: 'mortar', text: 'Мортира: 3–8 клеток, бьёт всех на клетке цели и по соседству. Вблизи не стреляет' },
     wreck:  { hero: 'demolisher', name: 'Шар-баба',       min: 0, range: 2,  dmg: 64, kind: 'swing',  text: 'Тяжёлый шар на цепи: 0–2 клетки' },
     rifle:  { hero: 'sheriff',    name: 'Винтовка',       min: 4, range: 12, dmg: 50, kind: 'snipe',  text: 'Снайпер: 4–12 клеток. Вблизи стрелять не может' },
