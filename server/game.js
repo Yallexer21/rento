@@ -6,7 +6,7 @@ const BUYABLE = new Set(['property', 'station', 'utility']);
 
 class GameError extends Error {}
 
-// Роли как в Ренто (каждую могут взять максимум 2 игрока)
+// Роли (каждую могут взять максимум 2 игрока)
 const ROLES = {
   miser:    { name: 'Скряга', desc: 'Любую аренду платишь на 25% меньше' },
   builder:  { name: 'Строитель', desc: 'Дома дешевле на 30%, а продаёшь их банку за 75% (обычно 50%)' },
@@ -95,7 +95,7 @@ class Game {
     // Кольца: по умолчанию одно кольцо из всех клеток
     this.rings = board.rings || [this.cells.map((_, i) => i)];
     this.ringOf = [];
-    // клетка может стоять сразу на двух этажах (длинная станция, как в Ренто)
+    // клетка может стоять сразу на двух этажах (длинная станция)
     this.ringsOf = [];
     this.rings.forEach((ring, r) => ring.forEach((cell, k) => {
       if (!this.ringOf[cell]) this.ringOf[cell] = [r, k];
@@ -530,7 +530,7 @@ class Game {
     // mode: roll — только вместо броска кубиков; any — в свой ход до конца хода; done — после хода; auto — срабатывает само
     fwd3:      { name: 'Вперёд на 3', text: 'Вместо броска идёшь на 3 клетки вперёд', mode: 'roll' },
     back3:     { name: 'Назад на 3', text: 'Вместо броска идёшь на 3 клетки назад', mode: 'roll' },
-    choose:    { name: 'Выбор хода', text: 'Вместо броска сам выбираешь, на сколько клеток пойти (1–12)', mode: 'roll' },
+    choose:    { name: 'Выбор хода', text: 'Вместо броска сам выбираешь, на сколько клеток пойти (1–4)', mode: 'roll' },
     jump:      { name: 'К игроку', text: 'Вместо броска встаёшь на клетку выбранного игрока', mode: 'roll', target: true },
     swap:      { name: 'Обмен местами', text: 'Вместо броска меняешься местами с выбранным игроком', mode: 'roll', target: true },
     steal:     { name: 'Грабёж', text: 'Забираешь 300 у выбранного игрока', mode: 'any', target: true },
@@ -551,6 +551,7 @@ class Game {
     pickpocket:{ name: 'Карманник', text: 'Забираешь случайную стратегическую карту у выбранного игрока', mode: 'any', target: true },
     housecheap:{ name: 'Стройка дешевле', text: 'Два круга дома у всех стоят на 50% дешевле', mode: 'any' },
     housedear: { name: 'Стройка дороже', text: 'Два круга дома у всех стоят на 50% дороже', mode: 'any' },
+    auction:   { name: 'Аукцион', text: 'Выбери любую свободную территорию — она сразу уходит на аукцион. Торгуются все, и ты тоже', mode: 'any', cell: true },
   };
   static HAND_START = 4;
   static HAND_MAX = 5;
@@ -905,7 +906,7 @@ class Game {
     const base = o.mortgaged ? Math.floor((c.price || 0) * this.rules.mortgageRate) : (c.price || 0);
     return base + (o.houses || 0) * (c.house || 0);
   }
-  // Честная сделка (как в Ренто): стороны близки по стоимости, и нельзя забрать все поля игрока только за деньги
+  // Честная сделка: стороны близки по стоимости, и нельзя забрать все поля игрока только за деньги
   tradeUnfair(p, to, giveCells, getCells, giveMoney, getMoney) {
     if (this.rules.fairTrades === false) return '';
     const give = giveCells.reduce((s, i) => s + this.tradeValue(i), 0) + giveMoney;
@@ -1002,7 +1003,7 @@ class Game {
           case 'back3': this.stratUse(p, kind, 'идёт на 3 назад'); roll(-3); break;
           case 'choose': {
             const n = Math.floor(Number(a.steps) || 0);
-            if (n < 1 || n > 12) { p.usedCardTurn = null; this.fail('От 1 до 12'); }
+            if (n < 1 || n > 4) { p.usedCardTurn = null; this.fail('От 1 до 4'); }
             this.stratUse(p, kind, `идёт на ${n}`); roll(n); break;
           }
           case 'jump': {
@@ -1122,6 +1123,16 @@ class Game {
             if (n > 0) this.pay(tgt, null, 30 * n, 'карта «Ревизия»', true);
             break;
           }
+          case 'auction': {
+            const ci = Math.floor(Number(a.cell));
+            const cc = this.cells[ci];
+            if (!cc || !['property', 'station', 'utility'].includes(cc.type) || this.own[ci]) { p.usedCardTurn = null; this.fail('Выбери свободную территорию'); }
+            const back = this.phase;
+            this.stratUse(p, kind, `выставляет на аукцион: ${this.cellName(ci)}`);
+            this.startAuction(ci);
+            this.auction.ret = back;   // после торгов ход продолжается с того же места
+            break;
+          }
           case 'housecheap': case 'housedear': {
             const k = kind === 'housecheap' ? 0.5 : 1.5;
             this.houseMod = { k, until: this.turnSeq + this.alive().length * 2, by: p.id };
@@ -1176,7 +1187,7 @@ class Game {
             }
           }
         } else {
-          // Скоростной кубик (как в Ренто): третий особый кубик к обычному броску
+          // Скоростной кубик: третий особый кубик к обычному броску
           let steps = sum;
           if (this.rules.speedDie && count === 2) {
             const faces = ['+1', '+2', '+3', 'star', 'again', '+6'];
@@ -1519,7 +1530,7 @@ class Game {
     const au = this.auction;
     if (!au) return;
     this.auction = null;
-    this.phase = 'done';
+    this.phase = au.ret || 'done';
     const w = au.bidder ? this.player(au.bidder) : null;
     if (w && !w.bankrupt && w.money >= au.bid) {
       w.money -= au.bid;

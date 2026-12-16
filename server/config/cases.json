@@ -652,5 +652,35 @@
     "botsOnlyFactor": 0.5,
     "daily": 50,
     "dupRefund": 0.5
+  },
+  "gems": {
+    "_info": "Гемы — редкая валюта. Даются за победы, достижения и все задания дня. Тратятся в магазине.",
+    "win": 2,
+    "winBots": 1,
+    "ach": 3,
+    "questBonus": 2,
+    "sell": {
+      "mil": 1,
+      "res": 3,
+      "cls": 8,
+      "cov": 15,
+      "gold": 40
+    },
+    "buy": {
+      "mil": 6,
+      "res": 15,
+      "cls": 40,
+      "cov": 80,
+      "gold": 200
+    },
+    "coinsPerGem": 60,
+    "showcase": {
+      "mil": 90,
+      "res": 220,
+      "cls": 550,
+      "cov": 1300,
+      "gold": 3200
+    },
+    "showcaseSize": 4
   }
 }

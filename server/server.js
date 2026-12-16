@@ -20,7 +20,7 @@ const rooms = new Map(); // code -> { game, sockets: Set, botTimer, lastActive }
 const FEATURES = [
   { key: 'auctions', name: 'Аукционы' },
   { key: 'trades', name: 'Обмен между игроками' },
-  { key: 'fairTrades', name: 'Только честные сделки (как в Ренто)' },
+  { key: 'fairTrades', name: 'Только честные сделки' },
   { key: 'wheelEnabled', name: 'Колесо фортуны' },
   { key: 'rouletteEnabled', name: 'Русская рулетка' },
   { key: 'casinoEnabled', name: 'Казино (рулетка 0–36)' },
@@ -32,7 +32,7 @@ const FEATURES = [
   { key: 'teams', name: 'Командная игра (2 команды)' },
   { key: 'roles', name: 'Роли (Скряга, Строитель...)' },
   { key: 'multiDice', name: 'Несколько кубиков (1–3 на выбор)' },
-  { key: 'speedDie', name: 'Скоростной кубик (как в Ренто)' },
+  { key: 'speedDie', name: 'Скоростной кубик' },
   { key: 'preOwned', name: 'Купленные земли (2 поля на старте)' },
 ];
 // Выпадающие списки в настройках лобби
@@ -262,7 +262,7 @@ function awardRoom(room) {
 // а игра раз в пару секунд спрашивает «готово?» по своему коду state
 const googlePending = new Map();   // state -> { tok, at }
 const PUBLIC_URL = process.env.PUBLIC_URL || 'https://rento-k2ih.onrender.com';
-const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'account', 'dev_coins']);
+const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins']);
 async function handleAccount(ws, msg) {
   const curRoom = () => (ws.code ? rooms.get(ws.code) : null);
   let room = curRoom();
@@ -350,6 +350,23 @@ async function handleAccount(ws, msg) {
       if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
       const r = accounts.openCase(ws.acc, String(msg.case || ''));
       sendAccount(ws, { opened: { case: String(msg.case), item: r.item, refund: r.refund }, ach: [...accounts.checkAch(ws.acc), ...accounts.questProgress(ws.acc, { cases: 1 })], achDelay: 6 });
+      break;
+    }
+    case 'shop': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      send(ws, { t: 'shop', shop: accounts.shopView(ws.acc) });
+      break;
+    }
+    case 'shop_buy': case 'shop_sell': case 'shop_exchange': {
+      if (!ws.acc) throw new GameError('Сначала войди в аккаунт');
+      let note = '';
+      try {
+        if (msg.t === 'shop_buy') { const it = accounts.shopBuy(ws.acc, String(msg.item || ''), msg.cur === 'gems' ? 'gems' : 'coins'); note = 'Куплено!'; }
+        else if (msg.t === 'shop_sell') { const g = accounts.shopSell(ws.acc, String(msg.item || '')); note = `Сдано: +${g} гемов`; }
+        else { const c = accounts.shopExchange(ws.acc, msg.n); note = `Обмен: +${c} монет`; }
+      } catch (e) { throw new GameError(e.message); }
+      sendAccount(ws, { shopNote: note, ach: accounts.checkAch(ws.acc) });
+      send(ws, { t: 'shop', shop: accounts.shopView(ws.acc) });
       break;
     }
     case 'equip': {

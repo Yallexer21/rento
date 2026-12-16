@@ -85,7 +85,7 @@ function save(acc) {
 // ---------- аккаунт ----------
 function freshAcc(nick, pass) {
   const salt = crypto.randomBytes(12).toString('hex');
-  return { nick: String(nick).trim(), salt, hash: hashPass(pass, salt), coins: 200, inv: {}, sessions: [],
+  return { nick: String(nick).trim(), salt, hash: hashPass(pass, salt), coins: 200, gems: 0, inv: {}, sessions: [],
     equip: { token: 'pawn', skin: 'lacquer', dice: 'ivory', trail: 'none', frame: 'none', title: 'none', nick: 'none', house: 'classic' },
     stats: { games: 0, wins: 0, opened: 0 }, lastDaily: '' , created: Date.now() };
 }
@@ -188,7 +188,11 @@ function reward(acc, place, botsOnly, won, factor = 1) {
   c = Math.max(0, Math.round(c * factor));
   acc.coins += c;
   acc.stats.games = (acc.stats.games || 0) + 1;
-  if (won) acc.stats.wins = (acc.stats.wins || 0) + 1;
+  if (won) {
+    acc.stats.wins = (acc.stats.wins || 0) + 1;
+    const G = CASES.gems || {};
+    if (factor > 0) acc.gems = (acc.gems || 0) + (botsOnly ? (G.winBots || 1) : (G.win || 2));
+  }
   save(acc);
   return c;
 }
@@ -200,7 +204,7 @@ function farmCount(acc, key) {
   return acc.farm.pairs[key];
 }
 function pub(acc) {
-  return { nick: acc.nick, coins: acc.coins, inv: Object.keys(acc.inv || {}), equip: acc.equip, stats: acc.stats, ach: Object.keys(acc.ach || {}) };
+  return { nick: acc.nick, coins: acc.coins, gems: acc.gems || 0, inv: Object.keys(acc.inv || {}), equip: acc.equip, stats: acc.stats, ach: Object.keys(acc.ach || {}) };
 }
 // Шансы кейса (для экрана «шансы»)
 function caseOdds(caseId) {
@@ -250,7 +254,7 @@ async function googleLogin(user) {
   return { acc, tok };
 }
 
-// ---------- достижения (как в Ренто): за каждое — монеты ----------
+// ---------- достижения: за каждое — монеты ----------
 const ACH = [
   { id: 'win1', name: 'Первая победа', desc: 'Выиграй партию', coins: 20, test: a => (a.stats.wins || 0) >= 1 },
   { id: 'win5', name: 'Чемпион', desc: 'Выиграй 5 партий', coins: 50, test: a => (a.stats.wins || 0) >= 5 },
@@ -273,7 +277,7 @@ function checkAch(acc, ctx) {
     if (acc.ach[x.id]) continue;
     let ok = false;
     try { ok = !!x.test(acc, ctx); } catch (e) { ok = false; }
-    if (ok) { acc.ach[x.id] = Date.now(); acc.coins += x.coins; got.push({ id: x.id, name: x.name, coins: x.coins }); }
+    if (ok) { const gg = (CASES.gems || {}).ach || 0; acc.ach[x.id] = Date.now(); acc.coins += x.coins; acc.gems = (acc.gems || 0) + gg; got.push({ id: x.id, name: x.name, coins: x.coins, gems: gg }); }
   }
   if (got.length) save(acc);
   return got;
@@ -334,7 +338,7 @@ function questProgress(acc, add) {
     acc.daily.prog[q.id] = Math.min(q.goal, (acc.daily.prog[q.id] || 0) + add[q.key]);
     if (acc.daily.prog[q.id] >= q.goal) { acc.daily.done[q.id] = true; acc.coins += QUEST_COINS; got.push({ name: 'Задание: ' + q.name, coins: QUEST_COINS }); }
   }
-  if (!acc.daily.bonus && tq.list.every(q => acc.daily.done[q.id])) { acc.daily.bonus = true; acc.coins += QUEST_BONUS; got.push({ name: 'Все задания дня!', coins: QUEST_BONUS }); }
+  if (!acc.daily.bonus && tq.list.every(q => acc.daily.done[q.id])) { const gg = (CASES.gems || {}).questBonus || 0; acc.daily.bonus = true; acc.coins += QUEST_BONUS; acc.gems = (acc.gems || 0) + gg; got.push({ name: 'Все задания дня!', coins: QUEST_BONUS, gems: gg }); }
   save(acc);
   return got;
 }
@@ -343,5 +347,67 @@ function questsView(acc) {
   const st = acc && acc.daily && acc.daily.date === tq.date ? acc.daily : { prog: {}, done: {}, bonus: false };
   return { list: tq.list.map(q => ({ id: q.id, name: q.name, goal: q.goal, prog: st.prog[q.id] || 0, done: !!st.done[q.id], coins: QUEST_COINS })), bonus: QUEST_BONUS, bonusDone: !!st.bonus };
 }
-module.exports = { farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
+
+// ---------- МАГАЗИН И ГЕМЫ ----------
+function rarityOf(item) { return (CASES.items[item] || {}).rarity || 'mil'; }
+function isSellable(item) { return !!CASES.items[item] && !CASES.free.includes(item); }
+// Витрина дня: одинаковая у всех, меняется в полночь (UTC). Прямая покупка за монеты — без рулетки.
+function showcase(day = new Date().toISOString().slice(0, 10)) {
+  const G = CASES.gems || {};
+  let seed = 0;
+  for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+  const pool = Object.keys(CASES.items).filter(isSellable);
+  const want = ['mil', 'res', 'cls', rnd() < 0.25 ? 'cov' : 'res'];
+  const out = [];
+  for (const r of want.slice(0, G.showcaseSize || 4)) {
+    const cand = pool.filter(i => rarityOf(i) === r && !out.includes(i));
+    if (cand.length) out.push(cand[Math.floor(rnd() * cand.length)]);
+  }
+  return out.map(i => ({ item: i, price: (G.showcase || {})[rarityOf(i)] || 100 }));
+}
+function shopView(acc) {
+  const G = CASES.gems || {};
+  return { showcase: showcase(), buy: G.buy || {}, sell: G.sell || {}, coinsPerGem: G.coinsPerGem || 60, gems: acc.gems || 0, coins: acc.coins };
+}
+function shopBuy(acc, item, cur) {
+  if (!isSellable(item)) throw new Error('Этот предмет не продаётся');
+  if (owns(acc, item)) throw new Error('Этот предмет у тебя уже есть');
+  const G = CASES.gems || {};
+  if (cur === 'gems') {
+    const price = (G.buy || {})[rarityOf(item)] || 999;
+    if ((acc.gems || 0) < price) throw new Error(`Не хватает гемов: нужно ${price}`);
+    acc.gems -= price;
+  } else {
+    const sc = showcase().find(x => x.item === item);
+    if (!sc) throw new Error('Этого предмета сегодня нет на витрине');
+    if (acc.coins < sc.price) throw new Error(`Не хватает монет: нужно ${sc.price}`);
+    acc.coins -= sc.price;
+  }
+  acc.inv[item] = 1;
+  save(acc);
+  return item;
+}
+// Сдать ненужный предмет — получить гемы (надетый сдать нельзя)
+function shopSell(acc, item) {
+  if (!isSellable(item) || !(acc.inv && acc.inv[item] > 0)) throw new Error('Такого предмета нет');
+  const [slot, val] = item.split(':');
+  if (acc.equip && acc.equip[slot] === val) throw new Error('Сначала сними этот предмет');
+  const g = ((CASES.gems || {}).sell || {})[rarityOf(item)] || 1;
+  delete acc.inv[item];
+  acc.gems = (acc.gems || 0) + g;
+  save(acc);
+  return g;
+}
+// Обмен: гемы → монеты
+function shopExchange(acc, n) {
+  n = Math.floor(Number(n) || 0);
+  if (n < 1) throw new Error('Сколько гемов обменять?');
+  if ((acc.gems || 0) < n) throw new Error('Не хватает гемов');
+  const c = n * ((CASES.gems || {}).coinsPerGem || 60);
+  acc.gems -= n; acc.coins += c;
+  save(acc);
+  return c;
+}
+module.exports = { showcase, shopView, shopBuy, shopSell, shopExchange, farmCount, addHistory, questProgress, questsView, ACH, checkAch, achList, leaderboard, CASES, register, login, bySession, logout, owns, canUse, equip, daily, openCase, reward, pub, caseOdds, rollItem, save,
   usingCloud: () => !!SB_URL, verifyGoogleToken, googleLogin, SB_URL };
