@@ -459,15 +459,14 @@ class Game {
     this.say(`${p.name} → ${c.name}`);
     this.stormHit(p, i);
     const tr = this.traps[i];
-    if (tr && tr.owner !== p.id && !this.sameTeam(p, this.player(tr.owner))) {
-      delete this.traps[i];
+    if (tr && !tr.victim && tr.owner !== p.id && !this.sameTeam(p, this.player(tr.owner))) {
       const own = this.player(tr.owner);
-      if (p.immune) { p.immune = false; this.say(`${p.name}: щит — ловушка не сработала`); }
+      if (p.immune) { p.immune = false; delete this.traps[i]; this.say(`${p.name}: щит — ловушка не сработала`); }
       else if (tr.kind === 'bed') {
-        p.frozen = (p.frozen || 0) + 2;
+        p.frozen = (p.frozen || 0) + 2; tr.victim = p.id;   // лежит в кровати, пока не проснётся
         this.say(`${p.name} нашёл кровать и уснул — пропускает 2 хода`);
       } else {
-        p.frozen = (p.frozen || 0) + 1;
+        p.frozen = (p.frozen || 0) + 1; tr.victim = p.id;   // сидит в капкане, пока не освободится
         this.say(`${p.name} попал в капкан — пропускает ход`);
         if (own && !own.bankrupt) this.pay(p, own, 200, 'капкан');
       }
@@ -732,6 +731,7 @@ class Game {
         const c = this.cells[ci];
         if (!c || ['start', 'jail', 'gotojail'].includes(c.type)) this.fail('Сюда ловушку не поставить');
         if (this.players.some(q => !q.bankrupt && q.pos === ci)) this.fail('На клетке кто-то стоит');
+        if (this.traps[ci]) this.fail('Тут уже стоит ловушка');
         const kind = a.kind === 'bed' ? 'bed' : 'trap';
         const mine = Object.keys(this.traps).filter(k => this.traps[k].owner === p.id);
         if (mine.length >= 4) delete this.traps[mine[0]];
@@ -790,6 +790,10 @@ class Game {
     if (!this.combatOn() || p.bankrupt) return [];
     const w = Game.WEAPONS[this.weaponOf(p)];
     return this.alive().filter(q => q !== p && !this.sameTeam(p, q) && !this.guarded(q)).filter(q => { const d = this.cellDist(p, q); return d >= (w.min || 0) && d <= w.range; }).map(q => q.id);
+  }
+  // игрок выбрался: его капкан/кровать исчезают
+  releaseTraps(p) {
+    for (const k in this.traps) if (this.traps[k].victim === p.id) { delete this.traps[k]; this.say(`${p.name} выбрался из ловушки`); }
   }
   // после нокаута игрок под защитой ~2 круга: его нельзя атаковать (не дают «гнобить» одного)
   guarded(q) { return (q.guardUntil || 0) > (this.turnSeq || 0); }
@@ -1193,6 +1197,7 @@ class Game {
     for (let guard = 0; guard < this.players.length && this.players[i].frozen > 0; guard++) {
       this.players[i].frozen--;
       this.say(`${this.players[i].name} пропускает ход`);
+      if (this.players[i].frozen <= 0) this.releaseTraps(this.players[i]);
       let j = i;
       for (let k = 0; k < this.players.length; k++) { j = (j + 1) % this.players.length; if (!this.players[j].bankrupt) break; }
       i = j;
@@ -1938,6 +1943,7 @@ class Game {
   }
 
   bankrupt(p) {
+    this.releaseTraps && this.releaseTraps(p);
     if (!p.bankrupt && this.stratUse(p, 'lifebuoy', 'спасается от банкротства — долги списаны')) {
       p.debts = []; if (p.money < 0) p.money = 0;
       return;
@@ -2098,7 +2104,7 @@ class Game {
       lastTrap: this.lastTrap || null,
       lastZap: this.lastZap || null,
       marks: this.marks || {},
-      traps: Object.fromEntries(Object.entries(this.traps || {}).map(([k, t]) => [k, { kind: t.kind, owner: t.owner }])),
+      traps: Object.fromEntries(Object.entries(this.traps || {}).map(([k, t]) => [k, { kind: t.kind, owner: t.owner, victim: t.victim || null }])),
       weapons: Game.WEAPONS,
       heroInfo: Game.HEROES,
       stratInfo: Game.STRAT,
