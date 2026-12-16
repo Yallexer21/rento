@@ -145,11 +145,23 @@ function newCode() {
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
+const STATIC_KEYS = ['board', 'stratInfo', 'roles', 'rules'];
 function broadcast(room) {
   room.lastActive = Date.now();
   if (room.game.phase === 'finished' && !room.rewarded) awardRoom(room);
+  // неизменные части (поле, описания карт, роли, правила) шлём только когда они поменялись —
+  // сообщение после хода становится в 4–5 раз меньше
+  const shared = {};
   for (const ws of room.sockets) {
-    send(ws, { t: 'state', code: room.code, state: room.game.view(ws.pid) });
+    const v = room.game.view(ws.pid);
+    if (!ws._sent || ws._sent.code !== room.code) ws._sent = { code: room.code };
+    for (const k of STATIC_KEYS) {
+      if (!(k in v)) continue;
+      if (!(k in shared)) shared[k] = JSON.stringify(v[k]);
+      if (ws._sent[k] === shared[k]) delete v[k];
+      else ws._sent[k] = shared[k];
+    }
+    send(ws, { t: 'state', code: room.code, state: v });
   }
   scheduleBots(room);
 }
@@ -402,7 +414,7 @@ function handle(ws, msg) {
       applySettings(r);
       rooms.set(code, r);
       ws.pid = game.addPlayer(msg.name, { color: msg.color });
-      ws.code = code;
+      ws.code = code; ws._sent = null;
       r.sockets.add(ws);
       applyEquip(r, ws);
       send(ws, { t: 'joined', code, token: ws.pid });
@@ -420,7 +432,7 @@ function handle(ws, msg) {
       } else {
         ws.pid = r.game.addPlayer(msg.name, { color: msg.color });
       }
-      ws.code = code;
+      ws.code = code; ws._sent = null;
       r.sockets.add(ws);
       applyEquip(r, ws);
       send(ws, { t: 'joined', code, token: ws.pid });
@@ -580,12 +592,17 @@ function handle(ws, msg) {
       broadcast(room);
       break;
     }
+    case 'resync': {   // клиент потерял поле/правила — пришлём всё заново
+      ws._sent = null;
+      if (room) broadcast(room);
+      break;
+    }
     case 'leave': {
       if (room) {
         room.sockets.delete(ws);
         if (room.game.phase === 'lobby') room.game.removePlayer(ws.pid);
         else { const p = room.game.player(ws.pid); if (p) p.connected = false; }
-        ws.code = null;
+        ws.code = null; ws._sent = null;
         broadcast(room);
       }
       break;
@@ -668,7 +685,7 @@ const server = http.createServer(async (req, res) => {
   res.end(`Rento-сервер работает. Комнат: ${rooms.size}\n`);
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, perMessageDeflate: { threshold: 1024 } });   // сжатие больших сообщений (если клиент умеет)
 wss.on('connection', ws => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
