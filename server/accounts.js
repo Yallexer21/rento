@@ -238,10 +238,10 @@ async function googleLogin(user) {
   if (!acc) {
     // ник — из имени в Google (только буквы/цифры), при совпадении добавляем номер
     const meta = user.user_metadata || {};
-    let base = String(meta.full_name || meta.name || (user.email || 'Игрок').split('@')[0]).replace(/[^A-Za-zА-Яа-яЁё0-9_]/g, '').slice(0, 12);
+    let base = String(meta.full_name || meta.name || (user.email || 'Игрок').split('@')[0]).replace(/[^A-Za-zА-Яа-яЁё0-9_]/g, '').slice(0, 16);   // как у обычных ников: до 16 символов
     if (base.length < 3) base = 'Игрок';
     let nick = base;
-    for (let i = 0; i < 50 && await getAcc(nick); i++) nick = base + Math.floor(100 + Math.random() * 900);
+    for (let i = 0; i < 50 && await getAcc(nick); i++) nick = base.slice(0, 13) + Math.floor(100 + Math.random() * 900);
     acc = freshAcc(nick, crypto.randomBytes(16).toString('hex'));
     acc.googleId = user.id;
   }
