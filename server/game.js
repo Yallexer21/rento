@@ -39,7 +39,7 @@ const TOKENS = ['pawn', 'hat', 'car', 'crown', 'rook', 'cone',
   'cat', 'fox', 'panda', 'bunny', 'frog', 'penguin',
   'taxi', 'police', 'sedan', 'hatch', 'wagon', 'hydrant', 'traffic', 'tower', 'pumpkin', 'skull', 'lantern', 'candles', 'coffin',
   'armchair', 'cactus', 'lamp', 'rocket', 'rover', 'turbine', 'redfox'];
-const SKINS = ['lacquer', 'gold', 'silver', 'wood', 'glass', 'marble', 'neon'];
+const SKINS = ['lacquer', 'gold', 'silver', 'wood', 'glass', 'marble', 'neon', 'crystal'];
 // Плохие действия карточек/колеса (для Везунчика и Раздающего)
 function isBad(a) {
   return (a.type === 'money' && a.amount < 0) || a.type === 'jail' || a.type === 'repairs' || a.type === 'toEach' || (a.type === 'move' && a.steps < 0)

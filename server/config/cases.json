@@ -195,7 +195,7 @@
       "rarity": "res"
     },
     "skin:glass": {
-      "name": "Материал: Стекло",
+      "name": "Материал: Призрачный",
       "rarity": "cls"
     },
     "skin:neon": {
@@ -453,6 +453,10 @@
     "emote:dance3": {
       "name": "Эмоция: Брейк-данс",
       "rarity": "gold"
+    },
+    "skin:crystal": {
+      "name": "Материал: Стекло (хрусталь)",
+      "rarity": "cov"
     }
   },
   "cases": {
@@ -469,6 +473,7 @@
         "token:rook",
         "skin:glass",
         "token:crown",
+        "skin:crystal",
         "skin:gold"
       ]
     },
@@ -525,6 +530,7 @@
         "token:redfox",
         "skin:wood",
         "skin:glass",
+        "skin:crystal",
         "skin:gold"
       ]
     },
