@@ -273,7 +273,7 @@ function awardRoom(room) {
 // вход через Google: игра открывает браузер, после входа страница /auth/done передаёт токен сюда,
 // а игра раз в пару секунд спрашивает «готово?» по своему коду state
 const googlePending = new Map();   // state -> { tok, at }
-const PUBLIC_URL = process.env.PUBLIC_URL || 'https://rento-k2ih.onrender.com';
+const PUBLIC_URL = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://rento-eu.onrender.com';   // Render сам сообщает адрес сервиса
 const ACC_MSGS = new Set(['history', 'quests', 'achievements', 'leaderboard', 'get_map', 'google_url', 'google_poll', 'catalog', 'register', 'login', 'auth', 'logout', 'open_case', 'equip', 'shop', 'shop_buy', 'shop_sell', 'shop_exchange', 'account', 'dev_coins']);
 async function handleAccount(ws, msg) {
   const curRoom = () => (ws.code ? rooms.get(ws.code) : null);
